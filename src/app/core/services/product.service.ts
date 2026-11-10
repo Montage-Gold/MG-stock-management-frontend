@@ -1,8 +1,16 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { PageResponse, Product, ProductLite, ProductRequest } from '../models/product.models';
+import {
+  ImportReport,
+  PageResponse,
+  Product,
+  ProductFilters,
+  ProductLite,
+  ProductRequest,
+} from '../models/product.models';
 import { appEnv } from '../config/env';
+import { toParams } from '../http/params';
 
 @Injectable({ providedIn: 'root' })
 export class ProductService {
@@ -11,18 +19,13 @@ export class ProductService {
   private readonly apiUrl = `${appEnv.apiUrl}/products`;
 
   findAll(
-    search = '',
+    filters: ProductFilters = {},
     page = 0,
-    size = 10,
+    size = 20,
     sortBy = 'name',
     sortDir = 'asc',
   ): Observable<PageResponse<Product>> {
-    const params = new HttpParams()
-      .set('search', search)
-      .set('page', page)
-      .set('size', size)
-      .set('sortBy', sortBy)
-      .set('sortDir', sortDir);
+    const params = toParams({ ...filters, page, size, sortBy, sortDir });
     return this.http.get<PageResponse<Product>>(this.apiUrl, { params });
   }
 
@@ -35,8 +38,18 @@ export class ProductService {
     return this.http.get<ProductLite[]>(`${this.apiUrl}/lite`);
   }
 
-  nextReference(): Observable<{ reference: string }> {
-    return this.http.get<{ reference: string }>(`${this.apiUrl}/next-reference`);
+  /** Recherche avec suggestions (référence, nom, description, catégorie), stock par lieu inclus. */
+  suggest(query: string): Observable<ProductLite[]> {
+    return this.http.get<ProductLite[]>(`${this.apiUrl}/suggest`, {
+      params: toParams({ q: query }),
+    });
+  }
+
+  /** Aperçu de la prochaine référence de la catégorie (attribuée à l'enregistrement). */
+  nextReference(categoryId: number): Observable<{ reference: string }> {
+    return this.http.get<{ reference: string }>(`${this.apiUrl}/next-reference`, {
+      params: toParams({ categoryId }),
+    });
   }
 
   create(request: ProductRequest): Observable<Product> {
@@ -51,17 +64,20 @@ export class ProductService {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 
-  importExcel(file: File): Observable<{ created: number; skipped: number; total: number }> {
+  importExcel(file: File): Observable<ImportReport> {
     const formData = new FormData();
     formData.append('file', file);
-    return this.http.post<{ created: number; skipped: number; total: number }>(
-      `${this.apiUrl}/import`,
-      formData,
-    );
+    return this.http.post<ImportReport>(`${this.apiUrl}/import`, formData);
   }
 
   exportTemplate(): Observable<Blob> {
-    return this.http.get(`${this.apiUrl}/export/template`, {
+    return this.http.get(`${this.apiUrl}/export/template`, { responseType: 'blob' });
+  }
+
+  /** Export Excel de la liste, avec les mêmes filtres que l'écran. */
+  exportExcel(filters: ProductFilters = {}): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/export`, {
+      params: toParams({ ...filters }),
       responseType: 'blob',
     });
   }

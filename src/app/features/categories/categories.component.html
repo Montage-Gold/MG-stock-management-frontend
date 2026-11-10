@@ -8,7 +8,7 @@
     <div class="toolbar-actions">
       <input
         type="search"
-        placeholder="Rechercher une catégorie..."
+        placeholder="Rechercher par nom ou code..."
         [value]="search()"
         (input)="onSearch($event)"
       />
@@ -32,7 +32,9 @@
       <table class="table">
         <thead>
           <tr>
+            <th>Code</th>
             <th>Nom</th>
+            <th>Description</th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -40,8 +42,12 @@
           @for (category of categories(); track category.id) {
             <tr>
               <td>
+                <code>{{ category.code }}</code>
+              </td>
+              <td>
                 <strong>{{ category.name }}</strong>
               </td>
+              <td>{{ category.description || '—' }}</td>
               <td>
                 <div class="actions-cell">
                   <button class="btn btn-secondary btn-sm" (click)="openEdit(category)">
@@ -88,6 +94,32 @@
           @if (form.controls.name.touched && form.controls.name.invalid) {
             <span class="error">Nom obligatoire (max 50 caractères)</span>
           }
+        </div>
+
+        <div class="form-group">
+          <label for="category-code">Code *</label>
+          <input
+            id="category-code"
+            type="text"
+            formControlName="code"
+            maxlength="10"
+            placeholder="Ex : INF"
+            class="uppercase"
+          />
+          <small class="help">
+            Préfixe des références produits (ex. INF-001). 2 à 10 lettres ou chiffres.
+            @if (categoryInEdit()) {
+              Le modifier met à jour les références des produits de la catégorie.
+            }
+          </small>
+          @if (form.controls.code.touched && form.controls.code.invalid) {
+            <span class="error">Code obligatoire : 2 à 10 lettres ou chiffres, sans espace</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label for="category-description">Description</label>
+          <textarea id="category-description" formControlName="description" rows="2"></textarea>
         </div>
 
         <div class="modal-footer">

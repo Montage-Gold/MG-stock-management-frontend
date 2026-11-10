@@ -7,12 +7,6 @@
 
     <div class="toolbar-actions">
       <input
-        type="search"
-        placeholder="Rechercher par nom ou référence..."
-        [value]="search()"
-        (input)="onSearch($event)"
-      />
-      <input
         #fileInput
         type="file"
         accept=".xlsx"
@@ -20,25 +14,85 @@
         (change)="onImportFile($event)"
       />
       <button class="btn btn-secondary" (click)="fileInput.click()" [disabled]="importing()">
-        📥 Importer Excel
+        {{ importing() ? 'Import...' : '📥 Importer Excel' }}
       </button>
       <button class="btn btn-outline-primary" (click)="downloadTemplate()">⬇ Modèle</button>
+      <button class="btn btn-secondary" (click)="exportExcel()" [disabled]="exporting()">
+        {{ exporting() ? 'Export...' : '📤 Exporter Excel' }}
+      </button>
       <button class="btn btn-primary" (click)="openCreate()">+ Nouveau produit</button>
     </div>
   </div>
 
+  <div class="card filters-bar">
+    <div class="filter">
+      <label for="product-search">Recherche</label>
+      <input
+        id="product-search"
+        type="search"
+        placeholder="Référence, nom, description, catégorie..."
+        [value]="search()"
+        (input)="onSearch($event)"
+      />
+    </div>
+    <div class="filter">
+      <label for="filter-category">Catégorie</label>
+      <select id="filter-category" (change)="onCategoryFilter($event)">
+        <option value="">Toutes</option>
+        @for (category of categories(); track category.id) {
+          <option [value]="category.id">{{ category.code }} — {{ category.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="filter">
+      <label for="filter-location">Lieu de stockage</label>
+      <select id="filter-location" (change)="onLocationFilter($event)">
+        <option value="">Tous</option>
+        @for (location of locations(); track location.id) {
+          <option [value]="location.id">{{ location.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="filter">
+      <label for="filter-alert">État</label>
+      <select id="filter-alert" (change)="onAlertFilter($event)">
+        <option value="">Tous</option>
+        <option value="true">En alerte</option>
+        <option value="false">Stock OK</option>
+      </select>
+    </div>
+  </div>
+
   @if (errorMessage(); as message) {
-    <div class="alert-error">{{ message }}</div>
+    @if (!modalOpen()) {
+      <div class="alert-error">{{ message }}</div>
+    }
   }
-  @if (importMessage(); as message) {
-    <div class="alert-success import-success">{{ message }}</div>
+  @if (importReport(); as report) {
+    <div class="import-report">
+      <div class="summary">
+        <span>
+          Import terminé : <strong>{{ report.created }}</strong> produit(s) créé(s),
+          <strong>{{ report.skipped }}</strong> ligne(s) rejetée(s) sur {{ report.total }}. Un stock
+          initial crée une entrée « Inventaire initial ».
+        </span>
+        <button class="btn btn-secondary btn-sm" (click)="importReport.set(null)">Fermer</button>
+      </div>
+      @if (report.errors.length > 0) {
+        <ul>
+          @for (error of report.errors; track error.row) {
+            <li>Ligne {{ error.row }} : {{ error.message }}</li>
+          }
+        </ul>
+      }
+    </div>
   }
 
   <div class="card table-card">
     <app-paged-list
       [loading]="loading()"
       [empty]="products().length === 0"
-      emptyMessage="Aucun produit trouvé. Créez votre premier produit !"
+      emptyMessage="Aucun produit trouvé."
       [page]="page()"
       [totalPages]="totalPages()"
       (pageChange)="goToPage($event)"
@@ -50,8 +104,10 @@
             <th>Nom</th>
             <th>Catégorie</th>
             <th>Stock</th>
+            <th>Par lieu</th>
             <th>Seuil min.</th>
-            <th>Prix unitaire</th>
+            <th>PMP</th>
+            <th>Valeur</th>
             <th>État</th>
             <th>Actions</th>
           </tr>
@@ -61,6 +117,9 @@
             <tr>
               <td>
                 <code>{{ product.reference }}</code>
+                @if (product.legacyReference) {
+                  <br /><small class="muted">ex-{{ product.legacyReference }}</small>
+                }
               </td>
               <td>
                 <a class="link" [routerLink]="['/products', product.id]"
@@ -75,8 +134,20 @@
               <td>
                 <strong>{{ product.stockQuantity }}</strong>
               </td>
+              <td>
+                <div class="loc-chips">
+                  @for (loc of product.stockByLocation; track loc.storageLocationId) {
+                    <span class="loc-chip"
+                      >{{ loc.storageLocationName }} <strong>{{ loc.quantity }}</strong></span
+                    >
+                  } @empty {
+                    <span class="muted">—</span>
+                  }
+                </div>
+              </td>
               <td>{{ product.minThreshold }}</td>
-              <td>{{ product.unitPrice | number: '1.0-0' }} MRU</td>
+              <td>{{ product.averageUnitCost | number: '1.0-2' }} MRU</td>
+              <td>{{ product.stockValue | number: '1.0-0' }} MRU</td>
               <td>
                 @if (product.inAlert) {
                   <span class="badge badge-danger">⚠ Alerte stock</span>
@@ -117,73 +188,80 @@
       <form [formGroup]="form" (ngSubmit)="save()">
         <div class="form-row">
           <div class="form-group">
-            <label>Référence *</label>
-            <input
-              type="text"
-              formControlName="reference"
-              [readonly]="true"
-              placeholder="Générée automatiquement"
-            />
-            <small class="help">Générée automatiquement, non modifiable</small>
+            <label for="product-category">Catégorie *</label>
+            <select
+              id="product-category"
+              formControlName="categoryId"
+              (change)="onCategoryChange()"
+            >
+              <option [ngValue]="null">-- Sélectionner une catégorie --</option>
+              @for (category of categories(); track category.id) {
+                <option [ngValue]="category.id">{{ category.code }} — {{ category.name }}</option>
+              }
+            </select>
+            @if (form.controls.categoryId.touched && form.controls.categoryId.invalid) {
+              <span class="error">Veuillez sélectionner une catégorie</span>
+            }
           </div>
 
           <div class="form-group">
-            <label>Catégorie *</label>
-            <select formControlName="category">
-              <option value="">-- Sélectionner une catégorie --</option>
-              @for (category of categories(); track category.id) {
-                <option [value]="category.name">{{ category.name }}</option>
+            <label for="product-reference">Référence</label>
+            <input
+              id="product-reference"
+              type="text"
+              [value]="referencePreview() ?? productInEdit()?.reference ?? ''"
+              readonly
+              placeholder="Choisissez une catégorie"
+            />
+            <small class="help">
+              @if (productInEdit() && referencePreview()) {
+                Nouvelle référence attribuée car la catégorie change.
+              } @else {
+                Générée automatiquement : code catégorie + numéro.
               }
-            </select>
-            @if (form.controls.category.touched && form.controls.category.invalid) {
-              <span class="error">Veuillez sélectionner une catégorie</span>
-            }
+            </small>
           </div>
         </div>
 
         <div class="form-group">
-          <label>Nom du produit *</label>
-          <input type="text" formControlName="name" placeholder="Nom du produit" />
+          <label for="product-name">Nom du produit *</label>
+          <input
+            id="product-name"
+            type="text"
+            formControlName="name"
+            placeholder="Nom du produit"
+          />
           @if (form.controls.name.touched && form.controls.name.invalid) {
             <span class="error">Nom obligatoire (max 100 caractères)</span>
           }
         </div>
 
         <div class="form-group">
-          <label>Description</label>
+          <label for="product-description">Description</label>
           <textarea
+            id="product-description"
             formControlName="description"
             rows="2"
-            placeholder="Description (optionnel)"
+            placeholder="Libellé selon la nomenclature Montage Gold"
           ></textarea>
         </div>
 
-        <div class="form-row three">
+        <div class="form-row">
           <div class="form-group">
-            <label>Seuil minimum d'alerte *</label>
-            <input type="number" formControlName="minThreshold" min="0" />
+            <label for="product-threshold">Seuil minimum d'alerte *</label>
+            <input id="product-threshold" type="number" formControlName="minThreshold" min="0" />
             @if (form.controls.minThreshold.touched && form.controls.minThreshold.invalid) {
               <span class="error">Valeur invalide</span>
             }
           </div>
 
           <div class="form-group">
-            <label>Prix unitaire (MRU) *</label>
-            <input type="number" formControlName="unitPrice" min="0.01" />
-            @if (form.controls.unitPrice.touched && form.controls.unitPrice.invalid) {
-              <span class="error">Prix obligatoire (> 0)</span>
-            }
+            <label>Stock et prix</label>
+            <small class="help">
+              Le stock (par lieu) et le prix moyen pondéré sont calculés à partir des mouvements.
+              Utilisez « Nouvelle entrée » dans Mouvements pour approvisionner.
+            </small>
           </div>
-
-          @if (!productInEdit()) {
-            <div class="form-group">
-              <label>Stock</label>
-              <small class="help"
-                >Le stock est géré dans Mouvements (Entrée / Sortie). Après la création de la fiche,
-                utilisez « + Nouvelle entrée » pour approvisionner.</small
-              >
-            </div>
-          }
         </div>
 
         <div class="modal-footer">

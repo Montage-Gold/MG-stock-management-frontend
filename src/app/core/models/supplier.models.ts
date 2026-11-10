@@ -3,6 +3,7 @@ export interface Supplier {
   nif: string;
   name: string;
   phone?: string;
+  email?: string;
   address?: string;
   createdDate?: string;
 }
@@ -18,5 +19,6 @@ export interface SupplierRequest {
   nif: string;
   name: string;
   phone?: string;
+  email?: string;
   address?: string;
 }

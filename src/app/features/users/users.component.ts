@@ -7,6 +7,7 @@ import { UserService } from '../../core/services/user.service';
 import { Role, User, UserRequest } from '../../core/models/auth.models';
 import { PagedListComponent } from '../../core/components/paged-list/paged-list';
 import { apiErrorMessage } from '../../core/http/api-error';
+import { PASSWORD_HINT, passwordPolicyValidator } from '../../core/validators/password';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,10 +35,11 @@ export class UsersComponent implements OnInit {
   readonly resetting = signal(false);
   readonly temporaryPassword = signal<string | null>(null);
   readonly copiedPassword = signal(false);
+  readonly passwordHint = PASSWORD_HINT;
 
   readonly form = this.fb.nonNullable.group({
     username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(50)]],
-    password: ['', [Validators.minLength(6)]],
+    password: ['', [passwordPolicyValidator]],
     fullName: ['', [Validators.required]],
     role: ['MANAGEMENT' as Role, [Validators.required]],
     active: [true],
@@ -86,7 +88,11 @@ export class UsersComponent implements OnInit {
   /** Le mot de passe est obligatoire a la creation, optionnel a la mise a jour. */
   private applyPasswordValidators(): void {
     const control = this.form.controls.password;
-    control.setValidators(this.userInEdit() ? [] : [Validators.required, Validators.minLength(6)]);
+    control.setValidators(
+      this.userInEdit()
+        ? [passwordPolicyValidator]
+        : [Validators.required, passwordPolicyValidator],
+    );
     control.updateValueAndValidity();
   }
 

@@ -18,22 +18,41 @@
         <div class="info-item">
           <span class="label">Référence</span>
           <strong>{{ p.reference }}</strong>
+          @if (p.legacyReference) {
+            <small class="muted">Ancienne réf. : {{ p.legacyReference }}</small>
+          }
         </div>
         <div class="info-item">
           <span class="label">Catégorie</span>
-          <strong>{{ p.category }}</strong>
+          <strong>{{ p.category }} ({{ p.categoryCode }})</strong>
         </div>
         <div class="info-item">
-          <span class="label">Stock actuel</span>
+          <span class="label">Stock total</span>
           <strong [class.danger]="p.inAlert">{{ p.stockQuantity }}</strong>
+        </div>
+        <div class="info-item">
+          <span class="label">Stock par lieu</span>
+          <div class="loc-chips">
+            @for (loc of p.stockByLocation; track loc.storageLocationId) {
+              <span class="loc-chip"
+                >{{ loc.storageLocationName }} <strong>{{ loc.quantity }}</strong></span
+              >
+            } @empty {
+              <span class="muted">Aucun stock</span>
+            }
+          </div>
         </div>
         <div class="info-item">
           <span class="label">Seuil minimum</span>
           <strong>{{ p.minThreshold }}</strong>
         </div>
         <div class="info-item">
-          <span class="label">Prix unitaire</span>
-          <strong>{{ p.unitPrice | number: '1.0-0' }} MRU</strong>
+          <span class="label">Prix moyen pondéré (PMP)</span>
+          <strong>{{ p.averageUnitCost | number: '1.0-2' }} MRU</strong>
+        </div>
+        <div class="info-item">
+          <span class="label">Valeur du stock</span>
+          <strong>{{ p.stockValue | number: '1.0-0' }} MRU</strong>
         </div>
         @if (p.description) {
           <div class="info-item full">
@@ -49,7 +68,12 @@
 
     <div class="section-header">
       <h2>Mouvements</h2>
-      <p>{{ movements().length }} mouvement(s) trouvé(s)</p>
+      <p>
+        {{ totalMovements() }} mouvement(s)
+        @if (totalMovements() > movements().length) {
+          — les {{ movements().length }} plus récents sont affichés
+        }
+      </p>
     </div>
 
     @if (movements().length === 0) {
@@ -65,9 +89,11 @@
                 <th>Date</th>
                 <th>Type</th>
                 <th>Quantité</th>
+                <th>Lieu</th>
                 <th>Prix unitaire</th>
                 <th>Fournisseur / Destinataire</th>
-                <th>Motif</th>
+                <th>Permit</th>
+                <th>Commentaire</th>
                 <th>Utilisateur</th>
               </tr>
             </thead>
@@ -81,6 +107,12 @@
                     } @else {
                       <span class="badge badge-danger">Sortie</span>
                     }
+                    @if (m.reversesId) {
+                      <br /><small class="ref-ext">↩ annule #{{ m.reversesId }}</small>
+                    }
+                    @if (m.reversedById) {
+                      <br /><small class="ref-ext">annulé par #{{ m.reversedById }}</small>
+                    }
                   </td>
                   <td>
                     @if (m.type === 'IN') {
@@ -89,7 +121,8 @@
                       <strong class="qty-out">-{{ m.quantity }}</strong>
                     }
                   </td>
-                  <td>{{ m.unitPrice | number: '1.0-0' }} MRU</td>
+                  <td>{{ m.storageLocationName }}</td>
+                  <td>{{ m.unitPrice | number: '1.0-2' }} MRU</td>
                   <td>
                     @if (m.type === 'IN') {
                       {{ m.supplierName || '—' }}
@@ -100,6 +133,7 @@
                       {{ m.recipient || '—' }}
                     }
                   </td>
+                  <td>{{ m.permitCode || '—' }}</td>
                   <td>
                     @if (m.reason) {
                       {{ m.reason }}

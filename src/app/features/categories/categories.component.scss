@@ -39,3 +39,7 @@
 .delete-btn:hover:not(:disabled) {
   background: var(--danger);
 }
+
+.uppercase {
+  text-transform: uppercase;
+}

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { PageResponse } from '../models/product.models';
+import { ImportReport, PageResponse } from '../models/product.models';
 import { Supplier, SupplierLite, SupplierRequest } from '../models/supplier.models';
 import { appEnv } from '../config/env';
 
@@ -44,13 +44,10 @@ export class SupplierService {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 
-  importExcel(file: File): Observable<{ created: number; skipped: number; total: number }> {
+  importExcel(file: File): Observable<ImportReport> {
     const formData = new FormData();
     formData.append('file', file);
-    return this.http.post<{ created: number; skipped: number; total: number }>(
-      `${this.apiUrl}/import`,
-      formData,
-    );
+    return this.http.post<ImportReport>(`${this.apiUrl}/import`, formData);
   }
 
   exportTemplate(): Observable<Blob> {

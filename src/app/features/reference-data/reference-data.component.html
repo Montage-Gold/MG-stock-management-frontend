@@ -1,0 +1,253 @@
+<div class="page">
+  <div class="toolbar">
+    <div>
+      <h1>Lieux de stockage &amp; permits</h1>
+      <p>Référentiels utilisés par les mouvements de stock</p>
+    </div>
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div class="alert-error">{{ message }}</div>
+  }
+
+  <div class="grid">
+    <!-- Lieux de stockage -->
+    <section class="card section">
+      <div class="section-head">
+        <div>
+          <h2>Lieux de stockage</h2>
+          <p class="muted">Un lieu qui contient encore du stock ne peut pas être désactivé.</p>
+        </div>
+        <button class="btn btn-primary btn-sm" (click)="openLocation(null)">+ Ajouter</button>
+      </div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Nom</th>
+            <th>Statut</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (location of locations(); track location.id) {
+            <tr>
+              <td>
+                <strong>{{ location.name }}</strong>
+              </td>
+              <td>
+                @if (location.active) {
+                  <span class="badge badge-success">Actif</span>
+                } @else {
+                  <span class="badge badge-warning">Inactif</span>
+                }
+              </td>
+              <td class="actions-cell">
+                <button class="btn btn-secondary btn-sm" (click)="openLocation(location)">
+                  Renommer
+                </button>
+                <button class="btn btn-outline-primary btn-sm" (click)="toggleLocation(location)">
+                  {{ location.active ? 'Désactiver' : 'Activer' }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Permits -->
+    <section class="card section">
+      <div class="section-head">
+        <div>
+          <h2>Permits</h2>
+          <p class="muted">
+            {{ permitTotal() }} permit(s). Un permit utilisé ne peut être que désactivé.
+          </p>
+        </div>
+        <div class="toolbar-actions">
+          <input
+            #fileInput
+            type="file"
+            accept=".xlsx"
+            class="hidden-file"
+            (change)="onImportFile($event)"
+          />
+          <button
+            class="btn btn-secondary btn-sm"
+            (click)="fileInput.click()"
+            [disabled]="importing()"
+          >
+            {{ importing() ? 'Import...' : '📥 Importer' }}
+          </button>
+          <button class="btn btn-outline-primary btn-sm" (click)="downloadTemplate()">
+            ⬇ Modèle
+          </button>
+          <button class="btn btn-primary btn-sm" (click)="openPermit(null)">+ Ajouter</button>
+        </div>
+      </div>
+
+      <input
+        class="search"
+        type="search"
+        placeholder="Rechercher un permit (ID ou libellé)..."
+        [value]="permitSearch()"
+        (input)="onPermitSearch($event)"
+      />
+
+      @if (importReport(); as report) {
+        <div class="import-report">
+          <div class="summary">
+            <span>
+              Import : <strong>{{ report.created }}</strong> créé(s),
+              <strong>{{ report.updated }}</strong> mis à jour,
+              <strong>{{ report.skipped }}</strong> rejeté(s) sur {{ report.total }}.
+            </span>
+            <button class="btn btn-secondary btn-sm" (click)="importReport.set(null)">
+              Fermer
+            </button>
+          </div>
+          @if (report.errors.length > 0) {
+            <ul>
+              @for (error of report.errors; track error.row) {
+                <li>Ligne {{ error.row }} : {{ error.message }}</li>
+              }
+            </ul>
+          }
+        </div>
+      }
+
+      <app-paged-list
+        [loading]="permitsLoading()"
+        [empty]="permits().length === 0"
+        emptyMessage="Aucun permit. Ajoutez-les ou importez la liste fournie par Montage Gold."
+        [page]="permitPage()"
+        [totalPages]="permitTotalPages()"
+        (pageChange)="goToPermitPage($event)"
+      >
+        <table class="table">
+          <thead>
+            <tr>
+              <th>ID permit</th>
+              <th>Libellé</th>
+              <th>Statut</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (permit of permits(); track permit.id) {
+              <tr>
+                <td>
+                  <code>{{ permit.code }}</code>
+                </td>
+                <td>{{ permit.label || '—' }}</td>
+                <td>
+                  @if (permit.active) {
+                    <span class="badge badge-success">Actif</span>
+                  } @else {
+                    <span class="badge badge-warning">Inactif</span>
+                  }
+                </td>
+                <td class="actions-cell">
+                  <button class="btn btn-secondary btn-sm" (click)="openPermit(permit)">
+                    Modifier
+                  </button>
+                  <button class="btn btn-outline-primary btn-sm" (click)="togglePermit(permit)">
+                    {{ permit.active ? 'Désactiver' : 'Activer' }}
+                  </button>
+                  @if (!permit.used) {
+                    <button class="btn btn-danger btn-sm" (click)="permitToDelete.set(permit)">
+                      Supprimer
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </app-paged-list>
+    </section>
+  </div>
+</div>
+
+@if (locationModalOpen()) {
+  <div class="modal-backdrop" (click)="locationModalOpen.set(false)">
+    <div class="modal small" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>{{ locationInEdit() ? 'Renommer le lieu' : 'Nouveau lieu de stockage' }}</h3>
+        <button class="close" type="button" (click)="locationModalOpen.set(false)">×</button>
+      </div>
+      @if (modalError(); as message) {
+        <div class="alert-error modal-error">{{ message }}</div>
+      }
+      <form [formGroup]="locationForm" (ngSubmit)="saveLocation()">
+        <div class="form-group">
+          <label for="location-name">Nom *</label>
+          <input id="location-name" type="text" formControlName="name" placeholder="Ex : NKTT" />
+          @if (locationForm.controls.name.touched && locationForm.controls.name.invalid) {
+            <span class="error">Nom obligatoire (max 50 caractères)</span>
+          }
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="locationModalOpen.set(false)">
+            Annuler
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (permitModalOpen()) {
+  <div class="modal-backdrop" (click)="permitModalOpen.set(false)">
+    <div class="modal small" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>{{ permitInEdit() ? 'Modifier le permit' : 'Nouveau permit' }}</h3>
+        <button class="close" type="button" (click)="permitModalOpen.set(false)">×</button>
+      </div>
+      @if (modalError(); as message) {
+        <div class="alert-error modal-error">{{ message }}</div>
+      }
+      <form [formGroup]="permitForm" (ngSubmit)="savePermit()">
+        <div class="form-group">
+          <label for="permit-code">ID permit *</label>
+          <input id="permit-code" type="text" formControlName="code" />
+          @if (permitForm.controls.code.touched && permitForm.controls.code.invalid) {
+            <span class="error">Identifiant obligatoire (max 50 caractères)</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="permit-label">Libellé</label>
+          <input id="permit-label" type="text" formControlName="label" />
+        </div>
+        <label class="checkbox">
+          <input type="checkbox" formControlName="active" /> Actif (sélectionnable dans les sorties)
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="permitModalOpen.set(false)">
+            Annuler
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (permitToDelete(); as permit) {
+  <div class="modal-backdrop" (click)="permitToDelete.set(null)">
+    <div class="modal small" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Supprimer le permit</h3>
+        <button class="close" type="button" (click)="permitToDelete.set(null)">×</button>
+      </div>
+      <div class="confirm-body">
+        Supprimer définitivement le permit <strong>{{ permit.code }}</strong> ?
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="permitToDelete.set(null)">Annuler</button>
+        <button class="btn btn-danger" (click)="deletePermit()">Supprimer</button>
+      </div>
+    </div>
+  </div>
+}

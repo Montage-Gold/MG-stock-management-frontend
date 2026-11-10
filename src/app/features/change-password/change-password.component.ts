@@ -3,6 +3,8 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
+import { apiErrorMessage } from '../../core/http/api-error';
+import { PASSWORD_HINT, passwordPolicyValidator } from '../../core/validators/password';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -18,10 +20,11 @@ export class ChangePasswordComponent {
 
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly passwordHint = PASSWORD_HINT;
 
   readonly form = this.fb.nonNullable.group({
     currentPassword: ['', [Validators.required]],
-    newPassword: ['', [Validators.required, Validators.minLength(6)]],
+    newPassword: ['', [Validators.required, passwordPolicyValidator]],
     confirmPassword: ['', [Validators.required]],
   });
 
@@ -36,6 +39,10 @@ export class ChangePasswordComponent {
       this.errorMessage.set('Les nouveaux mots de passe ne correspondent pas.');
       return;
     }
+    if (newPassword === currentPassword) {
+      this.errorMessage.set("Le nouveau mot de passe doit être différent de l'actuel.");
+      return;
+    }
 
     this.loading.set(true);
     this.errorMessage.set(null);
@@ -45,12 +52,8 @@ export class ChangePasswordComponent {
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: () => this.router.navigate(['/dashboard']),
-        error: (err) => {
-          const message = err?.error?.message;
-          this.errorMessage.set(
-            typeof message === 'string' ? message : 'Échec du changement de mot de passe.',
-          );
-        },
+        error: (err) =>
+          this.errorMessage.set(apiErrorMessage(err, 'Échec du changement de mot de passe.')),
       });
   }
 }

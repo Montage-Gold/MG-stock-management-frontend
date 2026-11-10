@@ -2,7 +2,7 @@
   <div class="toolbar">
     <div>
       <h1>Mouvements de stock</h1>
-      <p>{{ totalElements() }} mouvement(s) enregistré(s)</p>
+      <p>{{ totalElements() }} mouvement(s)</p>
     </div>
 
     <div class="toolbar-actions">
@@ -16,48 +16,109 @@
     </div>
   </div>
 
-  <div class="filters card">
-    <div class="filter-group">
-      <label>Produit :</label>
-      <select [value]="filterProductId() ?? ''" (change)="filterByProduct($event)">
-        <option value="">Tous les produits</option>
+  <div class="card filters-bar">
+    <div class="filter">
+      <label for="f-product">Produit</label>
+      <select
+        id="f-product"
+        [value]="filters().productId ?? ''"
+        (change)="setFilter('productId', $event)"
+      >
+        <option value="">Tous</option>
         @for (product of products(); track product.id) {
-          <option [value]="product.id">{{ product.name }} ({{ product.reference }})</option>
+          <option [value]="product.id">{{ product.reference }} — {{ product.name }}</option>
         }
       </select>
     </div>
-
-    <div class="filter-group type-filters">
-      <label>Type :</label>
-      <button class="chip" [class.active]="filterType() === null" (click)="filterByType(null)">
-        Tous
-      </button>
-      <button
-        class="chip entree"
-        [class.active]="filterType() === 'IN'"
-        (click)="filterByType('IN')"
+    <div class="filter">
+      <label for="f-location">Lieu</label>
+      <select
+        id="f-location"
+        [value]="filters().storageLocationId ?? ''"
+        (change)="setFilter('storageLocationId', $event)"
       >
-        Entrées
-      </button>
-      <button
-        class="chip sortie"
-        [class.active]="filterType() === 'OUT'"
-        (click)="filterByType('OUT')"
-      >
-        Sorties
-      </button>
+        <option value="">Tous</option>
+        @for (location of locations(); track location.id) {
+          <option [value]="location.id">{{ location.name }}</option>
+        }
+      </select>
     </div>
+    <div class="filter">
+      <label for="f-permit">Permit</label>
+      <select
+        id="f-permit"
+        [value]="filters().permitId ?? ''"
+        (change)="setFilter('permitId', $event)"
+      >
+        <option value="">Tous</option>
+        @for (permit of permits(); track permit.id) {
+          <option [value]="permit.id">{{ permit.code }}</option>
+        }
+      </select>
+    </div>
+    <div class="filter">
+      <label for="f-user">Utilisateur</label>
+      <select id="f-user" [value]="filters().userId ?? ''" (change)="setFilter('userId', $event)">
+        <option value="">Tous</option>
+        @for (author of authors(); track author.id) {
+          <option [value]="author.id">{{ author.fullName }}</option>
+        }
+      </select>
+    </div>
+    <div class="filter">
+      <label for="f-from">Du</label>
+      <input
+        id="f-from"
+        type="date"
+        [value]="filters().from ?? ''"
+        (change)="setFilter('from', $event)"
+      />
+    </div>
+    <div class="filter">
+      <label for="f-to">Au</label>
+      <input
+        id="f-to"
+        type="date"
+        [value]="filters().to ?? ''"
+        (change)="setFilter('to', $event)"
+      />
+    </div>
+    <div class="filter type-filters">
+      <label>Type</label>
+      <div class="chips">
+        <button class="chip" [class.active]="!filters().type" (click)="filterByType(null)">
+          Tous
+        </button>
+        <button
+          class="chip entree"
+          [class.active]="filters().type === 'IN'"
+          (click)="filterByType('IN')"
+        >
+          Entrées
+        </button>
+        <button
+          class="chip sortie"
+          [class.active]="filters().type === 'OUT'"
+          (click)="filterByType('OUT')"
+        >
+          Sorties
+        </button>
+      </div>
+    </div>
+    <button class="btn btn-secondary btn-sm" (click)="resetFilters()">Réinitialiser</button>
   </div>
 
   @if (errorMessage(); as message) {
-    <div class="alert-error">{{ message }}</div>
+    @if (!modalOpen()) {
+      <div class="alert-error">{{ message }}</div>
+    }
   }
 
   <div class="card table-card">
     <app-paged-list
       [loading]="loading()"
       [empty]="movements().length === 0"
-      emptyMessage="Aucun mouvement enregistré pour le moment."
+      emptyMessage="Aucun mouvement ne correspond aux filtres."
       [page]="page()"
       [totalPages]="totalPages()"
       (pageChange)="goToPage($event)"
@@ -69,9 +130,12 @@
             <th>Type</th>
             <th>Produit</th>
             <th>Quantité</th>
+            <th>Lieu</th>
             <th>Prix unitaire</th>
-            <th>Motif / Référence</th>
+            <th>Valeur</th>
             <th>Fournisseur / Destinataire</th>
+            <th>Permit</th>
+            <th>Commentaire</th>
             <th>Utilisateur</th>
             <th class="col-actions">Action</th>
           </tr>
@@ -92,6 +156,10 @@
                     >↩ Correction de #{{ movement.reversesId }}</span
                   >
                 }
+                @if (movement.reversedById) {
+                  <br />
+                  <small class="ref-ext">Annulé par #{{ movement.reversedById }}</small>
+                }
               </td>
               <td>
                 <strong>{{ movement.productName }}</strong>
@@ -101,16 +169,9 @@
               <td>
                 <strong>{{ movement.quantity }}</strong>
               </td>
-              <td>{{ movement.unitPrice | number: '1.0-0' }} MRU</td>
-              <td>
-                @if (movement.reason) {
-                  <span>{{ movement.reason }}</span>
-                }
-                @if (movement.externalReference) {
-                  <br />
-                  <small class="ref-ext">Réf. : {{ movement.externalReference }}</small>
-                }
-              </td>
+              <td>{{ movement.storageLocationName }}</td>
+              <td>{{ movement.unitPrice | number: '1.0-2' }} MRU</td>
+              <td>{{ movement.totalValue | number: '1.0-0' }} MRU</td>
               <td>
                 @if (movement.type === 'IN') {
                   @if (movement.supplierName) {
@@ -123,7 +184,23 @@
                   {{ movement.recipient || '—' }}
                 }
               </td>
-              <td>{{ movement.userName }}</td>
+              <td>
+                @if (movement.permitCode) {
+                  <code [title]="movement.permitLabel || ''">{{ movement.permitCode }}</code>
+                } @else {
+                  —
+                }
+              </td>
+              <td>
+                @if (movement.reason) {
+                  <span>{{ movement.reason }}</span>
+                }
+                @if (movement.externalReference) {
+                  <br />
+                  <small class="ref-ext">Réf. : {{ movement.externalReference }}</small>
+                }
+              </td>
+              <td>{{ movement.userFullName || movement.userName }}</td>
               <td class="col-actions">
                 @if (canCancel(movement)) {
                   <button class="btn btn-cancel" (click)="openCancelModal(movement)">
@@ -158,101 +235,194 @@
       }
 
       <form [formGroup]="form" (ngSubmit)="save()">
-        <div class="form-group">
-          <label>Produit *</label>
-          <select formControlName="productId">
-            <option [ngValue]="null">-- Sélectionner un produit --</option>
-            @for (product of products(); track product.id) {
-              <option [value]="product.id">
-                {{ product.name }} ({{ product.reference }}) - Stock : {{ product.stockQuantity }}
-              </option>
+        <div class="form-group autocomplete">
+          <label for="product-query">Produit *</label>
+          @if (selectedProduct(); as product) {
+            <div class="selected-product">
+              <span>
+                <code>{{ product.reference }}</code> {{ product.name }}
+                <small class="muted"
+                  >· {{ product.category }} · stock total {{ product.stockQuantity }}</small
+                >
+              </span>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="clearProduct()">
+                Changer
+              </button>
+            </div>
+          } @else {
+            <input
+              id="product-query"
+              type="search"
+              autocomplete="off"
+              [formControl]="productQuery"
+              (input)="onProductQuery()"
+              (keydown)="onProductKeydown($event)"
+              placeholder="Rechercher par référence, nom, description ou catégorie..."
+            />
+            @if (suggestions().length > 0) {
+              <ul class="suggestions" role="listbox">
+                @for (product of suggestions(); track product.id; let i = $index) {
+                  <li
+                    class="suggestion"
+                    role="option"
+                    [class.active]="i === suggestionIndex()"
+                    [attr.aria-selected]="i === suggestionIndex()"
+                    (mousedown)="$event.preventDefault(); selectProduct(product)"
+                  >
+                    <code>{{ product.reference }}</code
+                    >&nbsp;<strong>{{ product.name }}</strong>
+                    <small>
+                      {{ product.category }}
+                      @if (product.description) {
+                        · {{ product.description }}
+                      }
+                      · stock {{ product.stockQuantity }}
+                    </small>
+                  </li>
+                }
+              </ul>
+            } @else if (searching()) {
+              <small class="help">Recherche...</small>
+            } @else if (productQuery.value.trim().length >= 2) {
+              <small class="help">Aucun produit trouvé.</small>
             }
-          </select>
+          }
           @if (form.controls.productId.touched && form.controls.productId.invalid) {
             <span class="error">Veuillez sélectionner un produit</span>
           }
         </div>
 
-        @if (selectedProduct() && selectedType() === 'OUT') {
-          <p class="stock-info">
-            Stock disponible : <strong>{{ selectedProduct()!.stockQuantity }}</strong>
-          </p>
-        }
-
         <div class="form-row">
           <div class="form-group">
-            <label>Quantité *</label>
-            <input type="number" formControlName="quantity" min="1" />
-            @if (form.controls.quantity.touched && form.controls.quantity.invalid) {
-              <span class="error">La quantité doit être au moins 1</span>
+            <label for="mv-location">
+              {{ selectedType() === 'IN' ? 'Lieu de destination *' : 'Lieu de sortie *' }}
+            </label>
+            <select id="mv-location" formControlName="storageLocationId">
+              <option [ngValue]="null">-- Sélectionner un lieu --</option>
+              @for (location of activeLocations(); track location.id) {
+                <option [ngValue]="location.id">{{ location.name }}</option>
+              }
+            </select>
+            @if (
+              form.controls.storageLocationId.touched && form.controls.storageLocationId.invalid
+            ) {
+              <span class="error">Veuillez sélectionner un lieu de stockage</span>
+            }
+            @if (availableAtLocation() !== null) {
+              <small class="help">
+                Disponible dans ce lieu : <strong>{{ availableAtLocation() }}</strong>
+              </small>
             }
           </div>
 
           <div class="form-group">
-            <label>Prix unitaire (MRU)</label>
-            <input type="number" formControlName="unitPrice" min="0.01" step="0.01" />
-            <small class="help">Laisser vide = prix du produit</small>
-            @if (form.controls.unitPrice.touched && form.controls.unitPrice.invalid) {
-              <span class="error">Le prix doit être supérieur à 0</span>
+            <label for="mv-quantity">Quantité *</label>
+            <input id="mv-quantity" type="number" formControlName="quantity" min="1" />
+            @if (form.controls.quantity.touched && form.controls.quantity.invalid) {
+              <span class="error">La quantité doit être au moins 1</span>
             }
           </div>
         </div>
 
         @if (selectedType() === 'IN') {
-          <div class="form-group">
-            <label>Fournisseur *</label>
-            <select formControlName="supplierId">
-              <option [ngValue]="null">-- Sélectionner un fournisseur --</option>
-              @for (supplier of suppliers(); track supplier.id) {
-                <option [ngValue]="supplier.id">{{ supplier.nif }} — {{ supplier.name }}</option>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="mv-supplier">Fournisseur *</label>
+              <select id="mv-supplier" formControlName="supplierId">
+                <option [ngValue]="null">-- Sélectionner un fournisseur --</option>
+                @for (supplier of suppliers(); track supplier.id) {
+                  <option [ngValue]="supplier.id">{{ supplier.nif }} — {{ supplier.name }}</option>
+                }
+              </select>
+              @if (form.controls.supplierId.touched && form.controls.supplierId.invalid) {
+                <span class="error">Veuillez sélectionner un fournisseur</span>
               }
-            </select>
-            @if (form.controls.supplierId.touched && form.controls.supplierId.invalid) {
-              <span class="error">Veuillez sélectionner un fournisseur</span>
-            }
+            </div>
+
+            <div class="form-group">
+              <label for="mv-price">Prix unitaire d'achat (MRU)</label>
+              <input
+                id="mv-price"
+                type="number"
+                formControlName="unitPrice"
+                min="0.01"
+                step="0.01"
+              />
+              <small class="help"
+                >Alimente le prix moyen pondéré. Vide = valorisé au PMP actuel.</small
+              >
+              @if (form.controls.unitPrice.touched && form.controls.unitPrice.invalid) {
+                <span class="error">Le prix doit être supérieur à 0</span>
+              }
+            </div>
           </div>
         }
 
         @if (selectedType() === 'OUT') {
-          <div class="form-group">
-            <label>Destinataire *</label>
-            <input
-              type="text"
-              formControlName="recipient"
-              placeholder="Nom du client, service ou bénéficiaire..."
-            />
-            @if (form.controls.recipient.touched && form.controls.recipient.invalid) {
-              <span class="error">Le destinataire est obligatoire (max 150 caractères)</span>
-            }
+          <div class="form-row">
+            <div class="form-group">
+              <label for="mv-recipient">Destinataire *</label>
+              <input
+                id="mv-recipient"
+                type="text"
+                formControlName="recipient"
+                placeholder="Service, chantier ou bénéficiaire..."
+              />
+              @if (form.controls.recipient.touched && form.controls.recipient.invalid) {
+                <span class="error">Le destinataire est obligatoire (max 150 caractères)</span>
+              }
+            </div>
+
+            <div class="form-group">
+              <label for="mv-permit">Permit *</label>
+              <select id="mv-permit" formControlName="permitId">
+                <option [ngValue]="null">-- Sélectionner un permit --</option>
+                @for (permit of activePermits(); track permit.id) {
+                  <option [ngValue]="permit.id">
+                    {{ permit.code }}{{ permit.label ? ' — ' + permit.label : '' }}
+                  </option>
+                }
+              </select>
+              @if (form.controls.permitId.touched && form.controls.permitId.invalid) {
+                <span class="error">Le permit est obligatoire pour une sortie</span>
+              }
+            </div>
           </div>
+          <small class="help price-help"
+            >La sortie est valorisée au prix moyen pondéré en vigueur.</small
+          >
         }
 
-        <div class="form-group">
-          <label>Motif</label>
-          <input
-            type="text"
-            formControlName="reason"
-            [placeholder]="
-              selectedType() === 'IN'
-                ? 'Ex : Réception fournisseur'
-                : 'Ex : Vente client, Dotation...'
-            "
-          />
-          @if (form.controls.reason.touched && form.controls.reason.invalid) {
-            <span class="error">Le motif ne doit pas dépasser 255 caractères</span>
-          }
-        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="mv-reason">Commentaire</label>
+            <input
+              id="mv-reason"
+              type="text"
+              formControlName="reason"
+              [placeholder]="
+                selectedType() === 'IN' ? 'Ex : Réception fournisseur' : 'Ex : Dotation chantier...'
+              "
+            />
+            @if (form.controls.reason.touched && form.controls.reason.invalid) {
+              <span class="error">Le commentaire ne doit pas dépasser 255 caractères</span>
+            }
+          </div>
 
-        <div class="form-group">
-          <label>Référence externe</label>
-          <input
-            type="text"
-            formControlName="externalReference"
-            placeholder="N° facture, bon de commande..."
-          />
-          @if (form.controls.externalReference.touched && form.controls.externalReference.invalid) {
-            <span class="error">La référence ne doit pas dépasser 100 caractères</span>
-          }
+          <div class="form-group">
+            <label for="mv-extref">Référence externe</label>
+            <input
+              id="mv-extref"
+              type="text"
+              formControlName="externalReference"
+              placeholder="N° facture, bon de livraison..."
+            />
+            @if (
+              form.controls.externalReference.touched && form.controls.externalReference.invalid
+            ) {
+              <span class="error">La référence ne doit pas dépasser 100 caractères</span>
+            }
+          </div>
         </div>
 
         <div class="modal-footer">
@@ -283,10 +453,14 @@
       <p class="cancel-summary">
         Un mouvement inverse (
         <strong>{{ target.type === 'IN' ? 'sortie' : 'entrée' }}</strong
-        >, quantité
-        <strong>{{ target.quantity }}</strong>
-        ) sera enregistré pour {{ target.productName }}. Le mouvement d'origine reste conservé pour
-        l'audit.
+        >, quantité <strong>{{ target.quantity }}</strong
+        >, lieu <strong>{{ target.storageLocationName }}</strong
+        >) sera enregistré pour {{ target.productName }}. Le mouvement d'origine reste conservé pour
+        l'audit
+        @if (target.type === 'IN') {
+          et le prix moyen pondéré sera recalculé
+        }
+        .
       </p>
 
       @if (cancelError(); as message) {
@@ -294,8 +468,9 @@
       }
 
       <div class="form-group">
-        <label>Motif de l'annulation</label>
+        <label for="cancel-reason">Motif de l'annulation</label>
         <input
+          id="cancel-reason"
           type="text"
           [formControl]="cancelReason"
           placeholder="Ex : Erreur de saisie, retour marchandise..."

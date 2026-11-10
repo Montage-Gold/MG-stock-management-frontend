@@ -3,8 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
 import { DashboardService } from '../../core/services/dashboard.service';
-import { DashboardStats } from '../../core/models/dashboard.models';
-import { Product } from '../../core/models/product.models';
+import { DashboardStats, RestockItem } from '../../core/models/dashboard.models';
 import { apiErrorMessage } from '../../core/http/api-error';
 
 @Component({
@@ -18,7 +17,7 @@ export class DashboardComponent implements OnInit {
   private readonly dashboardService = inject(DashboardService);
 
   readonly stats = signal<DashboardStats | null>(null);
-  readonly productsInAlert = signal<Product[]>([]);
+  readonly restockList = signal<RestockItem[]>([]);
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
 
@@ -27,13 +26,13 @@ export class DashboardComponent implements OnInit {
     // (succès, erreur ou requête en échec) et une erreur est affichée.
     forkJoin({
       stats: this.dashboardService.getStats(),
-      alerts: this.dashboardService.getProductsInAlert(),
+      restock: this.dashboardService.getRestockList(),
     })
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: ({ stats, alerts }) => {
+        next: ({ stats, restock }) => {
           this.stats.set(stats);
-          this.productsInAlert.set(alerts);
+          this.restockList.set(restock);
         },
         error: (err) =>
           this.errorMessage.set(apiErrorMessage(err, 'Impossible de charger le tableau de bord.')),

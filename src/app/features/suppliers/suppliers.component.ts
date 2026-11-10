@@ -12,7 +12,7 @@ import { finalize } from 'rxjs';
 import { SupplierService } from '../../core/services/supplier.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Supplier, SupplierRequest } from '../../core/models/supplier.models';
-import { PageResponse } from '../../core/models/product.models';
+import { ImportReport, PageResponse } from '../../core/models/product.models';
 import { PagedListComponent } from '../../core/components/paged-list/paged-list';
 import { apiErrorMessage } from '../../core/http/api-error';
 import { downloadBlob } from '../../core/http/download';
@@ -41,7 +41,7 @@ export class SuppliersComponent implements OnInit {
   readonly supplierInEdit = signal<Supplier | null>(null);
   readonly deleteInProgress = signal<Supplier | null>(null);
   readonly errorMessage = signal<string | null>(null);
-  readonly importMessage = signal<string | null>(null);
+  readonly importReport = signal<ImportReport | null>(null);
   readonly importing = signal(false);
   readonly saving = signal(false);
   readonly deleting = signal(false);
@@ -52,6 +52,7 @@ export class SuppliersComponent implements OnInit {
     nif: ['', [Validators.required, Validators.maxLength(50)]],
     name: ['', [Validators.required, Validators.maxLength(100)]],
     phone: ['', [Validators.maxLength(20)]],
+    email: ['', [Validators.email, Validators.maxLength(100)]],
     address: ['', [Validators.maxLength(255)]],
   });
 
@@ -89,7 +90,7 @@ export class SuppliersComponent implements OnInit {
 
   openCreate(): void {
     this.supplierInEdit.set(null);
-    this.form.reset({ nif: '', name: '', phone: '', address: '' });
+    this.form.reset({ nif: '', name: '', phone: '', email: '', address: '' });
     this.modalOpen.set(true);
   }
 
@@ -99,6 +100,7 @@ export class SuppliersComponent implements OnInit {
       nif: supplier.nif,
       name: supplier.name,
       phone: supplier.phone ?? '',
+      email: supplier.email ?? '',
       address: supplier.address ?? '',
     });
     this.modalOpen.set(true);
@@ -120,6 +122,7 @@ export class SuppliersComponent implements OnInit {
       nif: value.nif,
       name: value.name,
       phone: value.phone || undefined,
+      email: value.email || undefined,
       address: value.address || undefined,
     };
 
@@ -168,16 +171,14 @@ export class SuppliersComponent implements OnInit {
     if (!file) return;
 
     this.importing.set(true);
-    this.importMessage.set(null);
+    this.importReport.set(null);
     this.errorMessage.set(null);
 
     this.supplierService.importExcel(file).subscribe({
-      next: (res) => {
+      next: (report) => {
         this.importing.set(false);
         (event.target as HTMLInputElement).value = '';
-        this.importMessage.set(
-          `${res.created} fournisseur(s) créé(s), ${res.skipped} ignoré(s) (total ${res.total}).`,
-        );
+        this.importReport.set(report);
         this.load();
       },
       error: (err) => {

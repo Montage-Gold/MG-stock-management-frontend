@@ -62,6 +62,15 @@ export const routes: Routes = [
         title: 'Catégories - Gestion de Stock',
       },
       {
+        path: 'reference-data',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/reference-data/reference-data.component').then(
+            (m) => m.ReferenceDataComponent,
+          ),
+        title: 'Lieux & permits - Gestion de Stock',
+      },
+      {
         path: 'users',
         canActivate: [adminGuard],
         loadComponent: () =>

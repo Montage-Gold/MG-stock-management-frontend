@@ -417,3 +417,175 @@ textarea {
     gap: 10px;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Utilitaires partagés (cahier des charges v1.1)
+ * ------------------------------------------------------------------------- */
+
+/* Stock par lieu de stockage */
+.loc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.loc-chip {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--gray-100);
+  border: 1px solid var(--gray-200);
+  color: var(--gray-600);
+  white-space: nowrap;
+
+  strong {
+    color: var(--gray-900);
+  }
+}
+
+.muted {
+  color: var(--gray-500);
+  font-size: 12px;
+}
+
+/* Barre de filtres des listes */
+.filters-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: flex-end;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+
+  .filter {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--gray-500);
+    }
+
+    select,
+    input {
+      padding: 8px 10px;
+      border: 1px solid var(--gray-300);
+      border-radius: 8px;
+      outline: none;
+      min-width: 150px;
+      background: #fff;
+
+      &:focus {
+        border-color: var(--primary);
+      }
+    }
+  }
+
+  .filter-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--gray-600);
+    padding-bottom: 8px;
+  }
+}
+
+/* Rapport d'import Excel ligne par ligne */
+.import-report {
+  border: 1px solid var(--gray-200);
+  border-radius: 8px;
+  background: #fff;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  font-size: 13px;
+
+  .summary {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+  }
+
+  ul {
+    margin: 8px 0 0 18px;
+    max-height: 180px;
+    overflow-y: auto;
+    color: var(--danger);
+  }
+}
+
+/* Champ de recherche avec suggestions */
+.autocomplete {
+  position: relative;
+
+  .suggestions {
+    position: absolute;
+    z-index: 20;
+    top: 100%;
+    left: 0;
+    right: 0;
+    margin-top: 4px;
+    max-height: 260px;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid var(--gray-200);
+    border-radius: 8px;
+    box-shadow: var(--shadow-md);
+    list-style: none;
+  }
+
+  .suggestion {
+    padding: 8px 12px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--gray-100);
+
+    &:hover,
+    &.active {
+      background: var(--primary-light);
+    }
+
+    small {
+      display: block;
+      color: var(--gray-500);
+    }
+  }
+
+  .selected-product {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid var(--primary);
+    border-radius: 8px;
+    background: var(--primary-light);
+  }
+}
+
+.btn-outline-primary {
+  background: transparent;
+  color: var(--primary);
+  border: 1px solid var(--primary);
+
+  &:hover:not(:disabled) {
+    background: var(--primary);
+    color: #fff;
+  }
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.hidden-file {
+  display: none;
+}
+
+.help {
+  font-size: 12px;
+  color: var(--gray-500);
+}

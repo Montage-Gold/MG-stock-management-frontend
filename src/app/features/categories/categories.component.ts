@@ -47,6 +47,8 @@ export class CategoriesComponent implements OnInit {
 
   readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(50)]],
+    code: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9]{2,10}$/)]],
+    description: ['', [Validators.maxLength(255)]],
   });
 
   ngOnInit(): void {
@@ -83,13 +85,17 @@ export class CategoriesComponent implements OnInit {
 
   openCreate(): void {
     this.categoryInEdit.set(null);
-    this.form.reset({ name: '' });
+    this.form.reset({ name: '', code: '', description: '' });
     this.modalOpen.set(true);
   }
 
   openEdit(category: Category): void {
     this.categoryInEdit.set(category);
-    this.form.reset({ name: category.name });
+    this.form.reset({
+      name: category.name,
+      code: category.code,
+      description: category.description ?? '',
+    });
     this.modalOpen.set(true);
   }
 
@@ -104,8 +110,12 @@ export class CategoriesComponent implements OnInit {
       return;
     }
 
-    const name = this.form.controls.name.value.trim();
-    const request: CategoryRequest = { name };
+    const value = this.form.getRawValue();
+    const request: CategoryRequest = {
+      name: value.name.trim(),
+      code: value.code.trim().toUpperCase(),
+      description: value.description.trim() || undefined,
+    };
 
     const call = this.categoryInEdit()
       ? this.categoryService.update(this.categoryInEdit()!.id, request)

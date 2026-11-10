@@ -20,6 +20,7 @@ export class ProductDetailComponent implements OnInit {
 
   readonly product = signal<Product | null>(null);
   readonly movements = signal<StockMovement[]>([]);
+  readonly totalMovements = signal(0);
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
 
@@ -44,9 +45,10 @@ export class ProductDetailComponent implements OnInit {
   }
 
   private loadMovements(productId: number): void {
-    this.movementService.findAll(productId, undefined, 0, 100).subscribe({
+    this.movementService.findAll({ productId }, 0, 100).subscribe({
       next: (response) => {
         this.movements.set(response.content);
+        this.totalMovements.set(response.totalElements);
         this.loading.set(false);
       },
       error: () => {

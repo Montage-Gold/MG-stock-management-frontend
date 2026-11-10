@@ -42,7 +42,7 @@
         <span class="stat-icon value">💰</span>
         <div>
           <strong>{{ formatAmount(s.stockValue) }}</strong>
-          <small>Valeur du stock (MRU)</small>
+          <small>Valeur du stock (MRU, au PMP)</small>
         </div>
       </div>
 
@@ -64,9 +64,12 @@
     </section>
   }
 
-  @if (!loading() && productsInAlert().length > 0) {
+  @if (!loading() && restockList().length > 0) {
     <section class="card alerts-section">
       <h2>🚨 Produits à réapprovisionner</h2>
+      <p class="muted">
+        Triés par criticité : ruptures d'abord, puis stock le plus bas par rapport au seuil.
+      </p>
       <div class="table-scroll">
         <table class="table">
           <thead>
@@ -75,22 +78,40 @@
               <th>Nom</th>
               <th>Catégorie</th>
               <th>Stock actuel</th>
+              <th>Par lieu</th>
               <th>Seuil minimum</th>
+              <th>À commander (min.)</th>
+              <th>Fournisseur habituel</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            @for (product of productsInAlert(); track product.id) {
+            @for (item of restockList(); track item.productId) {
               <tr>
                 <td>
-                  <code>{{ product.reference }}</code>
+                  <code>{{ item.reference }}</code>
                 </td>
-                <td>{{ product.name }}</td>
-                <td>{{ product.category }}</td>
                 <td>
-                  <span class="badge badge-danger">{{ product.stockQuantity }}</span>
+                  <a class="link" [routerLink]="['/products', item.productId]">{{ item.name }}</a>
                 </td>
-                <td>{{ product.minThreshold }}</td>
+                <td>{{ item.category }}</td>
+                <td>
+                  <span class="badge badge-danger">{{ item.stockQuantity }}</span>
+                </td>
+                <td>
+                  <div class="loc-chips">
+                    @for (loc of item.stockByLocation; track loc.storageLocationId) {
+                      <span class="loc-chip"
+                        >{{ loc.storageLocationName }} <strong>{{ loc.quantity }}</strong></span
+                      >
+                    } @empty {
+                      <span class="muted">—</span>
+                    }
+                  </div>
+                </td>
+                <td>{{ item.minThreshold }}</td>
+                <td>{{ item.missingQuantity }}</td>
+                <td>{{ item.usualSupplierName || '—' }}</td>
                 <td>
                   <a routerLink="/movements" class="link">Approvisionner →</a>
                 </td>
