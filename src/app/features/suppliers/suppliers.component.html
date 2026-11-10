@@ -1,14 +1,14 @@
 <div class="page">
   <div class="toolbar">
     <div>
-      <h1>Fournisseurs</h1>
-      <p>{{ totalElements() }} fournisseur(s) référencé(s)</p>
+      <h1>{{ 'suppliers.title' | t }}</h1>
+      <p>{{ 'suppliers.count' | t: { count: (list.total() | num) } }}</p>
     </div>
 
     <div class="toolbar-actions">
       <input
         type="search"
-        placeholder="Rechercher par nom ou NIF..."
+        [placeholder]="'suppliers.searchPlaceholder' | t"
         [value]="search()"
         (input)="onSearch($event)"
       />
@@ -20,29 +20,32 @@
         (change)="onImportFile($event)"
       />
       <button class="btn btn-secondary" (click)="fileInput.click()" [disabled]="importing()">
-        📥 Importer Excel
+        {{ (importing() ? 'common.importing' : 'common.importExcel') | t }}
       </button>
-      <button class="btn btn-outline-primary" (click)="downloadTemplate()">⬇ Modèle</button>
-      <button class="btn btn-primary" (click)="openCreate()">+ Nouveau fournisseur</button>
+      <button class="btn btn-outline-primary" (click)="downloadTemplate()">
+        {{ 'common.template' | t }}
+      </button>
+      <button class="btn btn-primary" (click)="openCreate()">{{ 'suppliers.new' | t }}</button>
     </div>
   </div>
 
   @if (errorMessage(); as message) {
-    <div class="alert-error">{{ message }}</div>
+    @if (!modalOpen()) {
+      <div class="alert-error">{{ message }}</div>
+    }
   }
   @if (importReport(); as report) {
     <div class="import-report">
       <div class="summary">
-        <span>
-          Import terminé : <strong>{{ report.created }}</strong> fournisseur(s) créé(s),
-          <strong>{{ report.skipped }}</strong> ligne(s) rejetée(s) sur {{ report.total }}.
-        </span>
-        <button class="btn btn-secondary btn-sm" (click)="importReport.set(null)">Fermer</button>
+        <span>{{ 'importReport.suppliers' | t: report }}</span>
+        <button class="btn btn-secondary btn-sm" (click)="importReport.set(null)">
+          {{ 'common.close' | t }}
+        </button>
       </div>
       @if (report.errors.length > 0) {
         <ul>
           @for (error of report.errors; track error.row) {
-            <li>Ligne {{ error.row }} : {{ error.message }}</li>
+            <li>{{ 'importReport.line' | t: error }}</li>
           }
         </ul>
       }
@@ -50,28 +53,28 @@
   }
 
   <div class="card table-card">
-    <app-paged-list
-      [loading]="loading()"
-      [empty]="suppliers().length === 0"
-      emptyMessage="Aucun fournisseur trouvé. Créez votre premier fournisseur !"
-      [page]="page()"
-      [totalPages]="totalPages()"
-      (pageChange)="goToPage($event)"
+    <app-infinite-list
+      [loading]="list.loading()"
+      [empty]="list.items().length === 0"
+      [emptyMessage]="'suppliers.empty' | t"
+      [hasMore]="list.hasMore()"
+      [total]="list.total()"
+      (loadMore)="list.loadMore()"
     >
       <table class="table">
         <thead>
           <tr>
-            <th>NIF</th>
-            <th>Nom</th>
-            <th>Téléphone</th>
-            <th>E-mail</th>
-            <th>Adresse</th>
-            <th>Créé le</th>
-            <th>Actions</th>
+            <th>{{ 'suppliers.colNif' | t }}</th>
+            <th>{{ 'suppliers.colName' | t }}</th>
+            <th>{{ 'suppliers.colPhone' | t }}</th>
+            <th>{{ 'suppliers.colEmail' | t }}</th>
+            <th>{{ 'suppliers.colAddress' | t }}</th>
+            <th>{{ 'suppliers.colCreated' | t }}</th>
+            <th>{{ 'common.actions' | t }}</th>
           </tr>
         </thead>
         <tbody>
-          @for (supplier of suppliers(); track supplier.id) {
+          @for (supplier of list.items(); track supplier.id) {
             <tr>
               <td>
                 <code>{{ supplier.nif }}</code>
@@ -79,27 +82,27 @@
               <td>
                 <strong>{{ supplier.name }}</strong>
               </td>
-              <td>{{ supplier.phone || '—' }}</td>
+              <td>{{ supplier.phone || ('common.none' | t) }}</td>
               <td>
                 @if (supplier.email) {
                   <a class="link" [href]="'mailto:' + supplier.email">{{ supplier.email }}</a>
                 } @else {
-                  —
+                  {{ 'common.none' | t }}
                 }
               </td>
-              <td>{{ supplier.address || '—' }}</td>
-              <td>{{ supplier.createdDate | date: 'dd/MM/yyyy' }}</td>
+              <td>{{ supplier.address || ('common.none' | t) }}</td>
+              <td>{{ supplier.createdDate | dt: 'date' }}</td>
               <td>
                 <div class="actions-cell">
                   <button class="btn btn-secondary btn-sm" (click)="openEdit(supplier)">
-                    Modifier
+                    {{ 'common.edit' | t }}
                   </button>
                   @if (canDelete()) {
                     <button
                       class="btn btn-danger btn-sm delete-btn"
                       (click)="confirmDelete(supplier)"
                     >
-                      Supprimer
+                      {{ 'common.delete' | t }}
                     </button>
                   }
                 </div>
@@ -108,7 +111,7 @@
           }
         </tbody>
       </table>
-    </app-paged-list>
+    </app-infinite-list>
   </div>
 </div>
 
@@ -116,7 +119,7 @@
   <div class="modal-backdrop" (click)="closeModal()">
     <div class="modal" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>{{ supplierInEdit() ? 'Modifier le fournisseur' : 'Nouveau fournisseur' }}</h3>
+        <h3>{{ (supplierInEdit() ? 'suppliers.editTitle' : 'suppliers.createTitle') | t }}</h3>
         <button class="close" type="button" (click)="closeModal()">×</button>
       </div>
 
@@ -127,32 +130,37 @@
       <form [formGroup]="form" (ngSubmit)="save()">
         <div class="form-row">
           <div class="form-group">
-            <label>NIF *</label>
-            <input type="text" formControlName="nif" placeholder="12345678" />
+            <label for="supplier-nif">{{ 'suppliers.nif' | t }}</label>
+            <input id="supplier-nif" type="text" formControlName="nif" placeholder="12345678" />
             @if (form.controls.nif.touched && form.controls.nif.invalid) {
-              <span class="error">NIF obligatoire (max 50 caractères)</span>
+              <span class="error">{{ 'suppliers.nifError' | t }}</span>
             }
           </div>
 
           <div class="form-group">
-            <label>Téléphone</label>
-            <input type="text" formControlName="phone" placeholder="+222 ..." />
+            <label for="supplier-phone">{{ 'suppliers.phone' | t }}</label>
+            <input id="supplier-phone" type="text" formControlName="phone" placeholder="+222 ..." />
             @if (form.controls.phone.touched && form.controls.phone.invalid) {
-              <span class="error">Max 20 caractères</span>
+              <span class="error">{{ 'validation.maxChars' | t: { max: 20 } }}</span>
             }
           </div>
         </div>
 
         <div class="form-group">
-          <label>Nom du fournisseur *</label>
-          <input type="text" formControlName="name" placeholder="Nom du fournisseur" />
+          <label for="supplier-name">{{ 'suppliers.name' | t }}</label>
+          <input
+            id="supplier-name"
+            type="text"
+            formControlName="name"
+            [placeholder]="'suppliers.namePlaceholder' | t"
+          />
           @if (form.controls.name.touched && form.controls.name.invalid) {
-            <span class="error">Nom obligatoire (max 100 caractères)</span>
+            <span class="error">{{ 'suppliers.nameError' | t }}</span>
           }
         </div>
 
         <div class="form-group">
-          <label for="supplier-email">E-mail</label>
+          <label for="supplier-email">{{ 'suppliers.email' | t }}</label>
           <input
             id="supplier-email"
             type="email"
@@ -160,27 +168,31 @@
             placeholder="contact@fournisseur.mr"
           />
           @if (form.controls.email.touched && form.controls.email.invalid) {
-            <span class="error">Adresse e-mail invalide (max 100 caractères)</span>
+            <span class="error">{{ 'suppliers.emailError' | t }}</span>
           }
         </div>
 
         <div class="form-group">
-          <label>Adresse</label>
-          <input type="text" formControlName="address" placeholder="Adresse (optionnel)" />
+          <label for="supplier-address">{{ 'suppliers.address' | t }}</label>
+          <input
+            id="supplier-address"
+            type="text"
+            formControlName="address"
+            [placeholder]="'suppliers.addressPlaceholder' | t"
+          />
           @if (form.controls.address.touched && form.controls.address.invalid) {
-            <span class="error">Max 255 caractères</span>
+            <span class="error">{{ 'validation.maxChars' | t: { max: 255 } }}</span>
           }
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" (click)="closeModal()">Annuler</button>
+          <button type="button" class="btn btn-secondary" (click)="closeModal()">
+            {{ 'common.cancel' | t }}
+          </button>
           <button type="submit" class="btn btn-primary" [disabled]="saving()">
             {{
-              saving()
-                ? 'Enregistrement...'
-                : supplierInEdit()
-                  ? 'Enregistrer'
-                  : 'Créer le fournisseur'
+              (saving() ? 'common.saving' : supplierInEdit() ? 'common.save' : 'suppliers.create')
+                | t
             }}
           </button>
         </div>
@@ -193,18 +205,18 @@
   <div class="modal-backdrop" (click)="deleteInProgress.set(null)">
     <div class="modal small" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>Confirmer la suppression</h3>
+        <h3>{{ 'common.confirmDelete' | t }}</h3>
         <button class="close" type="button" (click)="deleteInProgress.set(null)">×</button>
       </div>
       <div class="confirm-body">
-        Voulez-vous vraiment supprimer le fournisseur
-        <strong>« {{ supplier.name }} »</strong> ({{ supplier.nif }}) ? Cette action est
-        irréversible.
+        {{ 'suppliers.deleteConfirm' | t: supplier }} {{ 'common.irreversible' | t }}
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" (click)="deleteInProgress.set(null)">Annuler</button>
+        <button class="btn btn-secondary" (click)="deleteInProgress.set(null)">
+          {{ 'common.cancel' | t }}
+        </button>
         <button class="btn btn-danger delete-btn" [disabled]="deleting()" (click)="delete()">
-          Supprimer définitivement
+          {{ 'common.deleteForever' | t }}
         </button>
       </div>
     </div>

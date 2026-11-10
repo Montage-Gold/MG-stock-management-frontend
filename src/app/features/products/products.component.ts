@@ -6,7 +6,6 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
@@ -16,22 +15,24 @@ import { ReferenceDataService } from '../../core/services/reference-data.service
 import { AuthService } from '../../core/services/auth.service';
 import {
   ImportReport,
-  PageResponse,
   Product,
   ProductFilters,
   ProductRequest,
 } from '../../core/models/product.models';
 import { Category } from '../../core/models/category.models';
 import { StorageLocation } from '../../core/models/reference-data.models';
-import { PagedListComponent } from '../../core/components/paged-list/paged-list';
+import { InfiniteListComponent } from '../../core/components/infinite-list/infinite-list';
+import { PagedLoader } from '../../core/components/infinite-list/paged-loader';
 import { apiErrorMessage } from '../../core/http/api-error';
 import { downloadBlob } from '../../core/http/download';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { I18N_PIPES } from '../../core/i18n/i18n.pipes';
 
 type AlertFilter = '' | 'true' | 'false';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, PagedListComponent, ReactiveFormsModule, RouterLink],
+  imports: [InfiniteListComponent, ReactiveFormsModule, RouterLink, ...I18N_PIPES],
   selector: 'app-products',
   templateUrl: './products.component.html',
   styleUrl: './products.component.scss',
@@ -40,23 +41,23 @@ export class ProductsComponent implements OnInit {
   private readonly productService = inject(ProductService);
   private readonly categoryService = inject(CategoryService);
   private readonly referenceData = inject(ReferenceDataService);
+  private readonly i18n = inject(I18nService);
   readonly auth = inject(AuthService);
   private readonly fb = new FormBuilder();
 
-  readonly products = signal<Product[]>([]);
   readonly categories = signal<Category[]>([]);
   readonly locations = signal<StorageLocation[]>([]);
-  readonly totalElements = signal(0);
-  readonly page = signal(0);
-  readonly size = signal(20);
-  readonly totalPages = signal(0);
-  readonly loading = signal(false);
 
   // Filtres (CDC 3.2 : recherche, catégorie, lieu de stockage, produits en alerte)
   readonly search = signal('');
   readonly filterCategoryId = signal<number | null>(null);
   readonly filterLocationId = signal<number | null>(null);
   readonly filterAlert = signal<AlertFilter>('');
+
+  readonly list = new PagedLoader<Product>(
+    (page, size) => this.productService.findAll(this.filters(), page, size),
+    (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('products.loadError'))),
+  );
 
   readonly modalOpen = signal(false);
   readonly productInEdit = signal<Product | null>(null);
@@ -79,7 +80,7 @@ export class ProductsComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.load();
+    this.list.reset();
     this.categoryService.findAllList().subscribe((categories) => this.categories.set(categories));
     this.referenceData.locations().subscribe((locations) => this.locations.set(locations));
   }
@@ -94,52 +95,26 @@ export class ProductsComponent implements OnInit {
     };
   }
 
-  load(): void {
-    this.loading.set(true);
-    this.productService
-      .findAll(this.filters(), this.page(), this.size())
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: (response: PageResponse<Product>) => {
-          this.products.set(response.content);
-          this.totalElements.set(response.totalElements);
-          this.totalPages.set(response.totalPages);
-        },
-        error: () => this.errorMessage.set('Impossible de charger les produits.'),
-      });
-  }
-
-  private reload(): void {
-    this.page.set(0);
-    this.load();
-  }
-
   onSearch(event: Event): void {
     this.search.set((event.target as HTMLInputElement).value);
-    this.reload();
+    this.list.reset();
   }
 
   onCategoryFilter(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;
     this.filterCategoryId.set(value ? Number(value) : null);
-    this.reload();
+    this.list.reset();
   }
 
   onLocationFilter(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;
     this.filterLocationId.set(value ? Number(value) : null);
-    this.reload();
+    this.list.reset();
   }
 
   onAlertFilter(event: Event): void {
     this.filterAlert.set((event.target as HTMLSelectElement).value as AlertFilter);
-    this.reload();
-  }
-
-  goToPage(newPage: number): void {
-    if (newPage < 0 || newPage >= this.totalPages()) return;
-    this.page.set(newPage);
-    this.load();
+    this.list.reset();
   }
 
   openCreate(): void {
@@ -204,11 +179,9 @@ export class ProductsComponent implements OnInit {
     call.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {
         this.closeModal();
-        this.load();
+        this.list.reset();
       },
-      error: (err) => {
-        this.errorMessage.set(apiErrorMessage(err, "Erreur lors de l'enregistrement."));
-      },
+      error: (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('errors.save'))),
     });
   }
 
@@ -236,17 +209,16 @@ export class ProductsComponent implements OnInit {
       .subscribe({
         next: (report) => {
           this.importReport.set(report);
-          this.load();
+          this.list.reset();
         },
-        error: (err) => this.errorMessage.set(apiErrorMessage(err, "Erreur lors de l'import.")),
+        error: (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('errors.import'))),
       });
   }
 
   downloadTemplate(): void {
     this.productService.exportTemplate().subscribe({
-      next: (blob) => downloadBlob(blob, 'modele_produits.xlsx'),
-      error: (err) =>
-        this.errorMessage.set(apiErrorMessage(err, 'Erreur lors du téléchargement du modèle.')),
+      next: (blob) => downloadBlob(blob, this.i18n.t('products.templateFile')),
+      error: (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('errors.template'))),
     });
   }
 
@@ -257,8 +229,11 @@ export class ProductsComponent implements OnInit {
       .pipe(finalize(() => this.exporting.set(false)))
       .subscribe({
         next: (blob) =>
-          downloadBlob(blob, `produits_${new Date().toISOString().slice(0, 10)}.xlsx`),
-        error: (err) => this.errorMessage.set(apiErrorMessage(err, "Erreur lors de l'export.")),
+          downloadBlob(
+            blob,
+            this.i18n.t('products.exportFile', { date: new Date().toISOString().slice(0, 10) }),
+          ),
+        error: (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('errors.export'))),
       });
   }
 
@@ -273,10 +248,10 @@ export class ProductsComponent implements OnInit {
       .subscribe({
         next: () => {
           this.deleteInProgress.set(null);
-          this.load();
+          this.list.reset();
         },
         error: (err) => {
-          this.errorMessage.set(apiErrorMessage(err, 'Erreur lors de la suppression.'));
+          this.errorMessage.set(apiErrorMessage(err, this.i18n.t('errors.delete')));
           this.deleteInProgress.set(null);
         },
       });

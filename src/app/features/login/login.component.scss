@@ -67,3 +67,25 @@
     color: var(--gray-600);
   }
 }
+
+.language-switch {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 8px;
+
+  .lang-btn {
+    border: 1px solid var(--gray-300);
+    background: #fff;
+    color: var(--gray-600);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+
+    &.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+  }
+}

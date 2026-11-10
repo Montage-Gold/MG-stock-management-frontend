@@ -1,0 +1,15 @@
+<div class="infinite-scroll" #scroller>
+  @if (empty() && !loading()) {
+  <p class="state">{{ emptyMessage() }}</p>
+  } @else {
+  <ng-content />
+  }
+
+  <div class="sentinel" #sentinel aria-hidden="true"></div>
+
+  @if (loading()) {
+  <p class="state">{{ (total() > 0 ? 'common.loadingMore' : 'common.loading') | t }}</p>
+  } @else if (!hasMore() && !empty() && total() > 0) {
+  <p class="state end">{{ 'common.endOfList' | t: { count: total() } }}</p>
+  }
+</div>

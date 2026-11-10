@@ -8,7 +8,6 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Subject, catchError, debounceTime, finalize, of, switchMap } from 'rxjs';
 import { MovementService } from '../../core/services/movement.service';
@@ -25,13 +24,16 @@ import {
 import { ProductLite } from '../../core/models/product.models';
 import { SupplierLite } from '../../core/models/supplier.models';
 import { Permit, StorageLocation } from '../../core/models/reference-data.models';
-import { PagedListComponent } from '../../core/components/paged-list/paged-list';
+import { InfiniteListComponent } from '../../core/components/infinite-list/infinite-list';
+import { PagedLoader } from '../../core/components/infinite-list/paged-loader';
 import { apiErrorMessage } from '../../core/http/api-error';
 import { downloadBlob } from '../../core/http/download';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { I18N_PIPES } from '../../core/i18n/i18n.pipes';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, PagedListComponent, ReactiveFormsModule],
+  imports: [InfiniteListComponent, ReactiveFormsModule, ...I18N_PIPES],
   selector: 'app-movements',
   templateUrl: './movements.component.html',
   styleUrl: './movements.component.scss',
@@ -41,25 +43,26 @@ export class MovementsComponent implements OnInit {
   private readonly productService = inject(ProductService);
   private readonly supplierService = inject(SupplierService);
   private readonly referenceData = inject(ReferenceDataService);
+  private readonly i18n = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = new FormBuilder();
 
-  readonly movements = signal<StockMovement[]>([]);
   readonly products = signal<ProductLite[]>([]);
   readonly suppliers = signal<SupplierLite[]>([]);
   readonly locations = signal<StorageLocation[]>([]);
   readonly permits = signal<Permit[]>([]);
   readonly authors = signal<MovementAuthor[]>([]);
-  readonly totalElements = signal(0);
-  readonly page = signal(0);
-  readonly totalPages = signal(0);
-  readonly loading = signal(false);
 
   readonly activeLocations = computed(() => this.locations().filter((l) => l.active));
   readonly activePermits = computed(() => this.permits().filter((p) => p.active));
 
   // Filtres de l'historique (CDC 3.4)
   readonly filters = signal<MovementFilters>({});
+
+  readonly list = new PagedLoader<StockMovement>(
+    (page, size) => this.movementService.findAll(this.filters(), page, size),
+    (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('movements.loadError'))),
+  );
 
   readonly modalOpen = signal(false);
   readonly selectedType = signal<MovementType>('IN');
@@ -108,14 +111,14 @@ export class MovementsComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.load();
+    this.list.reset();
     this.productService.findLite().subscribe({
       next: (list) => this.products.set(list),
-      error: () => this.errorMessage.set('Impossible de charger les produits.'),
+      error: () => this.errorMessage.set(this.i18n.t('movements.productsLoadError')),
     });
     this.supplierService.findLite().subscribe({
       next: (list) => this.suppliers.set(list),
-      error: () => this.errorMessage.set('Impossible de charger les fournisseurs.'),
+      error: () => this.errorMessage.set(this.i18n.t('movements.suppliersLoadError')),
     });
     this.referenceData.locations().subscribe((list) => this.locations.set(list));
     this.referenceData.permitList(false).subscribe((list) => this.permits.set(list));
@@ -142,46 +145,22 @@ export class MovementsComponent implements OnInit {
       });
   }
 
-  load(): void {
-    this.loading.set(true);
-    this.movementService
-      .findAll(this.filters(), this.page(), 20)
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: (response) => {
-          this.movements.set(response.content);
-          this.totalElements.set(response.totalElements);
-          this.totalPages.set(response.totalPages);
-        },
-        error: () => this.errorMessage.set('Impossible de charger les mouvements.'),
-      });
-  }
-
   /** Met à jour un critère de filtre (valeur vide = pas de filtre) et recharge. */
   setFilter(key: keyof MovementFilters, event: Event): void {
     const raw = (event.target as HTMLInputElement | HTMLSelectElement).value;
     const numeric = ['productId', 'storageLocationId', 'permitId', 'userId'].includes(key);
     this.filters.update((f) => ({ ...f, [key]: raw === '' ? null : numeric ? Number(raw) : raw }));
-    this.page.set(0);
-    this.load();
+    this.list.reset();
   }
 
   filterByType(type: MovementType | null): void {
     this.filters.update((f) => ({ ...f, type }));
-    this.page.set(0);
-    this.load();
+    this.list.reset();
   }
 
   resetFilters(): void {
     this.filters.set({});
-    this.page.set(0);
-    this.load();
-  }
-
-  goToPage(newPage: number): void {
-    if (newPage < 0 || newPage >= this.totalPages()) return;
-    this.page.set(newPage);
-    this.load();
+    this.list.reset();
   }
 
   // ------------------------------------------------------------- saisie
@@ -291,12 +270,10 @@ export class MovementsComponent implements OnInit {
       .subscribe({
         next: () => {
           this.closeModal();
-          this.load();
+          this.list.reset();
         },
         error: (err) =>
-          this.errorMessage.set(
-            apiErrorMessage(err, "Erreur lors de l'enregistrement du mouvement."),
-          ),
+          this.errorMessage.set(apiErrorMessage(err, this.i18n.t('movements.saveError'))),
       });
   }
 
@@ -307,8 +284,11 @@ export class MovementsComponent implements OnInit {
       .pipe(finalize(() => this.exporting.set(false)))
       .subscribe({
         next: (blob) =>
-          downloadBlob(blob, `mouvements_stock_${new Date().toISOString().slice(0, 10)}.xlsx`),
-        error: () => this.errorMessage.set("Erreur lors de l'export Excel."),
+          downloadBlob(
+            blob,
+            this.i18n.t('movements.exportFile', { date: new Date().toISOString().slice(0, 10) }),
+          ),
+        error: () => this.errorMessage.set(this.i18n.t('errors.export')),
       });
   }
 
@@ -342,10 +322,20 @@ export class MovementsComponent implements OnInit {
       .subscribe({
         next: () => {
           this.closeCancelModal();
-          this.load();
+          this.list.reset();
         },
         error: (err) =>
-          this.cancelError.set(apiErrorMessage(err, "Impossible d'annuler ce mouvement.")),
+          this.cancelError.set(apiErrorMessage(err, this.i18n.t('movements.cancelError'))),
       });
+  }
+
+  /** Paramètres du récapitulatif d'annulation (textes déjà traduits). */
+  cancelSummaryParams(target: StockMovement): Record<string, string | number> {
+    return {
+      type: this.i18n.t(target.type === 'IN' ? 'movements.inverseExit' : 'movements.inverseEntry'),
+      quantity: target.quantity,
+      location: target.storageLocationName,
+      product: target.productName,
+    };
   }
 }

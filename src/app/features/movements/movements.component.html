@@ -1,72 +1,70 @@
 <div class="page">
   <div class="toolbar">
     <div>
-      <h1>Mouvements de stock</h1>
-      <p>{{ totalElements() }} mouvement(s)</p>
+      <h1>{{ 'movements.title' | t }}</h1>
+      <p>{{ 'movements.count' | t: { count: (list.total() | num) } }}</p>
     </div>
 
     <div class="toolbar-actions">
       <button class="btn btn-secondary" (click)="exportExcel()" [disabled]="exporting()">
-        {{ exporting() ? 'Export...' : '📥 Exporter Excel' }}
+        {{ (exporting() ? 'common.exporting' : 'common.exportExcel') | t }}
       </button>
-      <button class="btn btn-success" (click)="openModal('IN')">⬇ Nouvelle entrée</button>
+      <button class="btn btn-success" (click)="openModal('IN')">
+        {{ 'movements.newEntry' | t }}
+      </button>
       <button class="btn btn-danger sortie-btn" (click)="openModal('OUT')">
-        ⬆ Nouvelle sortie
+        {{ 'movements.newExit' | t }}
       </button>
     </div>
   </div>
 
   <div class="card filters-bar">
     <div class="filter">
-      <label for="f-product">Produit</label>
-      <select
-        id="f-product"
-        [value]="filters().productId ?? ''"
-        (change)="setFilter('productId', $event)"
-      >
-        <option value="">Tous</option>
+      <label for="f-product">{{ 'movements.filterProduct' | t }}</label>
+      <select id="f-product" (change)="setFilter('productId', $event)">
+        <option value="" [selected]="!filters().productId">{{ 'common.all' | t }}</option>
         @for (product of products(); track product.id) {
-          <option [value]="product.id">{{ product.reference }} — {{ product.name }}</option>
+          <option [value]="product.id" [selected]="filters().productId === product.id">
+            {{ product.reference }} — {{ product.name }}
+          </option>
         }
       </select>
     </div>
     <div class="filter">
-      <label for="f-location">Lieu</label>
-      <select
-        id="f-location"
-        [value]="filters().storageLocationId ?? ''"
-        (change)="setFilter('storageLocationId', $event)"
-      >
-        <option value="">Tous</option>
+      <label for="f-location">{{ 'movements.filterLocation' | t }}</label>
+      <select id="f-location" (change)="setFilter('storageLocationId', $event)">
+        <option value="" [selected]="!filters().storageLocationId">{{ 'common.all' | t }}</option>
         @for (location of locations(); track location.id) {
-          <option [value]="location.id">{{ location.name }}</option>
+          <option [value]="location.id" [selected]="filters().storageLocationId === location.id">
+            {{ location.name }}
+          </option>
         }
       </select>
     </div>
     <div class="filter">
-      <label for="f-permit">Permit</label>
-      <select
-        id="f-permit"
-        [value]="filters().permitId ?? ''"
-        (change)="setFilter('permitId', $event)"
-      >
-        <option value="">Tous</option>
+      <label for="f-permit">{{ 'movements.filterPermit' | t }}</label>
+      <select id="f-permit" (change)="setFilter('permitId', $event)">
+        <option value="" [selected]="!filters().permitId">{{ 'common.all' | t }}</option>
         @for (permit of permits(); track permit.id) {
-          <option [value]="permit.id">{{ permit.code }}</option>
+          <option [value]="permit.id" [selected]="filters().permitId === permit.id">
+            {{ permit.code }}
+          </option>
         }
       </select>
     </div>
     <div class="filter">
-      <label for="f-user">Utilisateur</label>
-      <select id="f-user" [value]="filters().userId ?? ''" (change)="setFilter('userId', $event)">
-        <option value="">Tous</option>
+      <label for="f-user">{{ 'movements.filterUser' | t }}</label>
+      <select id="f-user" (change)="setFilter('userId', $event)">
+        <option value="" [selected]="!filters().userId">{{ 'common.all' | t }}</option>
         @for (author of authors(); track author.id) {
-          <option [value]="author.id">{{ author.fullName }}</option>
+          <option [value]="author.id" [selected]="filters().userId === author.id">
+            {{ author.fullName }}
+          </option>
         }
       </select>
     </div>
     <div class="filter">
-      <label for="f-from">Du</label>
+      <label for="f-from">{{ 'movements.filterFrom' | t }}</label>
       <input
         id="f-from"
         type="date"
@@ -75,7 +73,7 @@
       />
     </div>
     <div class="filter">
-      <label for="f-to">Au</label>
+      <label for="f-to">{{ 'movements.filterTo' | t }}</label>
       <input
         id="f-to"
         type="date"
@@ -84,28 +82,30 @@
       />
     </div>
     <div class="filter type-filters">
-      <label>Type</label>
+      <label>{{ 'movements.filterType' | t }}</label>
       <div class="chips">
         <button class="chip" [class.active]="!filters().type" (click)="filterByType(null)">
-          Tous
+          {{ 'common.all' | t }}
         </button>
         <button
           class="chip entree"
           [class.active]="filters().type === 'IN'"
           (click)="filterByType('IN')"
         >
-          Entrées
+          {{ 'movements.entries' | t }}
         </button>
         <button
           class="chip sortie"
           [class.active]="filters().type === 'OUT'"
           (click)="filterByType('OUT')"
         >
-          Sorties
+          {{ 'movements.exits' | t }}
         </button>
       </div>
     </div>
-    <button class="btn btn-secondary btn-sm" (click)="resetFilters()">Réinitialiser</button>
+    <button class="btn btn-secondary btn-sm" (click)="resetFilters()">
+      {{ 'common.reset' | t }}
+    </button>
   </div>
 
   @if (errorMessage(); as message) {
@@ -115,50 +115,52 @@
   }
 
   <div class="card table-card">
-    <app-paged-list
-      [loading]="loading()"
-      [empty]="movements().length === 0"
-      emptyMessage="Aucun mouvement ne correspond aux filtres."
-      [page]="page()"
-      [totalPages]="totalPages()"
-      (pageChange)="goToPage($event)"
+    <app-infinite-list
+      [loading]="list.loading()"
+      [empty]="list.items().length === 0"
+      [emptyMessage]="'movements.empty' | t"
+      [hasMore]="list.hasMore()"
+      [total]="list.total()"
+      (loadMore)="list.loadMore()"
     >
       <table class="table">
         <thead>
           <tr>
-            <th>Date</th>
-            <th>Type</th>
-            <th>Produit</th>
-            <th>Quantité</th>
-            <th>Lieu</th>
-            <th>Prix unitaire</th>
-            <th>Valeur</th>
-            <th>Fournisseur / Destinataire</th>
-            <th>Permit</th>
-            <th>Commentaire</th>
-            <th>Utilisateur</th>
-            <th class="col-actions">Action</th>
+            <th>{{ 'movements.colDate' | t }}</th>
+            <th>{{ 'movements.colType' | t }}</th>
+            <th>{{ 'movements.colProduct' | t }}</th>
+            <th>{{ 'movements.colQuantity' | t }}</th>
+            <th>{{ 'movements.colLocation' | t }}</th>
+            <th>{{ 'movements.colUnitPrice' | t }}</th>
+            <th>{{ 'movements.colValue' | t }}</th>
+            <th>{{ 'movements.colPartner' | t }}</th>
+            <th>{{ 'movements.colPermit' | t }}</th>
+            <th>{{ 'movements.colComment' | t }}</th>
+            <th>{{ 'movements.colUser' | t }}</th>
+            <th class="col-actions">{{ 'movements.colAction' | t }}</th>
           </tr>
         </thead>
         <tbody>
-          @for (movement of movements(); track movement.id) {
+          @for (movement of list.items(); track movement.id) {
             <tr>
-              <td>{{ movement.movementDate | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ movement.movementDate | dt }}</td>
               <td>
                 @if (movement.type === 'IN') {
-                  <span class="badge badge-success">Entrée</span>
+                  <span class="badge badge-success">{{ 'movements.entry' | t }}</span>
                 } @else {
-                  <span class="badge badge-danger">Sortie</span>
+                  <span class="badge badge-danger">{{ 'movements.exit' | t }}</span>
                 }
                 @if (movement.reversesId) {
                   <br />
-                  <span class="badge badge-correction"
-                    >↩ Correction de #{{ movement.reversesId }}</span
-                  >
+                  <span class="badge badge-correction">{{
+                    'movements.correctionOf' | t: { id: movement.reversesId }
+                  }}</span>
                 }
                 @if (movement.reversedById) {
                   <br />
-                  <small class="ref-ext">Annulé par #{{ movement.reversedById }}</small>
+                  <small class="ref-ext">{{
+                    'movements.cancelledBy' | t: { id: movement.reversedById }
+                  }}</small>
                 }
               </td>
               <td>
@@ -167,28 +169,28 @@
                 <code>{{ movement.productReference }}</code>
               </td>
               <td>
-                <strong>{{ movement.quantity }}</strong>
+                <strong>{{ movement.quantity | num }}</strong>
               </td>
               <td>{{ movement.storageLocationName }}</td>
-              <td>{{ movement.unitPrice | number: '1.0-2' }} MRU</td>
-              <td>{{ movement.totalValue | number: '1.0-0' }} MRU</td>
+              <td>{{ 'common.mru' | t: { value: (movement.unitPrice | num: '1.0-2') } }}</td>
+              <td>{{ 'common.mru' | t: { value: (movement.totalValue | num) } }}</td>
               <td>
                 @if (movement.type === 'IN') {
                   @if (movement.supplierName) {
                     <code>{{ movement.supplierNif }}</code>
                     {{ movement.supplierName }}
                   } @else {
-                    —
+                    {{ 'common.none' | t }}
                   }
                 } @else {
-                  {{ movement.recipient || '—' }}
+                  {{ movement.recipient || ('common.none' | t) }}
                 }
               </td>
               <td>
                 @if (movement.permitCode) {
                   <code [title]="movement.permitLabel || ''">{{ movement.permitCode }}</code>
                 } @else {
-                  —
+                  {{ 'common.none' | t }}
                 }
               </td>
               <td>
@@ -197,14 +199,16 @@
                 }
                 @if (movement.externalReference) {
                   <br />
-                  <small class="ref-ext">Réf. : {{ movement.externalReference }}</small>
+                  <small class="ref-ext">{{
+                    'movements.externalRef' | t: { ref: movement.externalReference }
+                  }}</small>
                 }
               </td>
               <td>{{ movement.userFullName || movement.userName }}</td>
               <td class="col-actions">
                 @if (canCancel(movement)) {
                   <button class="btn btn-cancel" (click)="openCancelModal(movement)">
-                    ↩ Annuler
+                    {{ 'movements.cancel' | t }}
                   </button>
                 }
               </td>
@@ -212,7 +216,7 @@
           }
         </tbody>
       </table>
-    </app-paged-list>
+    </app-infinite-list>
   </div>
 </div>
 
@@ -225,7 +229,7 @@
         [class.header-sortie]="selectedType() === 'OUT'"
       >
         <h3>
-          {{ selectedType() === 'IN' ? '⬇ Enregistrer une entrée' : '⬆ Enregistrer une sortie' }}
+          {{ (selectedType() === 'IN' ? 'movements.entryTitle' : 'movements.exitTitle') | t }}
         </h3>
         <button class="close" type="button" (click)="closeModal()">×</button>
       </div>
@@ -236,17 +240,18 @@
 
       <form [formGroup]="form" (ngSubmit)="save()">
         <div class="form-group autocomplete">
-          <label for="product-query">Produit *</label>
+          <label for="product-query">{{ 'movements.product' | t }}</label>
           @if (selectedProduct(); as product) {
             <div class="selected-product">
               <span>
                 <code>{{ product.reference }}</code> {{ product.name }}
                 <small class="muted"
-                  >· {{ product.category }} · stock total {{ product.stockQuantity }}</small
+                  >· {{ product.category }} ·
+                  {{ 'movements.stockTotal' | t: { count: (product.stockQuantity | num) } }}</small
                 >
               </span>
               <button type="button" class="btn btn-secondary btn-sm" (click)="clearProduct()">
-                Changer
+                {{ 'movements.change' | t }}
               </button>
             </div>
           } @else {
@@ -257,7 +262,7 @@
               [formControl]="productQuery"
               (input)="onProductQuery()"
               (keydown)="onProductKeydown($event)"
-              placeholder="Rechercher par référence, nom, description ou catégorie..."
+              [placeholder]="'movements.productSearchPlaceholder' | t"
             />
             @if (suggestions().length > 0) {
               <ul class="suggestions" role="listbox">
@@ -276,29 +281,29 @@
                       @if (product.description) {
                         · {{ product.description }}
                       }
-                      · stock {{ product.stockQuantity }}
+                      · {{ 'movements.stockShort' | t: { count: (product.stockQuantity | num) } }}
                     </small>
                   </li>
                 }
               </ul>
             } @else if (searching()) {
-              <small class="help">Recherche...</small>
+              <small class="help">{{ 'movements.searching' | t }}</small>
             } @else if (productQuery.value.trim().length >= 2) {
-              <small class="help">Aucun produit trouvé.</small>
+              <small class="help">{{ 'movements.noProductFound' | t }}</small>
             }
           }
           @if (form.controls.productId.touched && form.controls.productId.invalid) {
-            <span class="error">Veuillez sélectionner un produit</span>
+            <span class="error">{{ 'movements.productRequired' | t }}</span>
           }
         </div>
 
         <div class="form-row">
           <div class="form-group">
             <label for="mv-location">
-              {{ selectedType() === 'IN' ? 'Lieu de destination *' : 'Lieu de sortie *' }}
+              {{ (selectedType() === 'IN' ? 'movements.destination' : 'movements.origin') | t }}
             </label>
             <select id="mv-location" formControlName="storageLocationId">
-              <option [ngValue]="null">-- Sélectionner un lieu --</option>
+              <option [ngValue]="null">{{ 'movements.chooseLocation' | t }}</option>
               @for (location of activeLocations(); track location.id) {
                 <option [ngValue]="location.id">{{ location.name }}</option>
               }
@@ -306,20 +311,20 @@
             @if (
               form.controls.storageLocationId.touched && form.controls.storageLocationId.invalid
             ) {
-              <span class="error">Veuillez sélectionner un lieu de stockage</span>
+              <span class="error">{{ 'movements.locationRequired' | t }}</span>
             }
             @if (availableAtLocation() !== null) {
-              <small class="help">
-                Disponible dans ce lieu : <strong>{{ availableAtLocation() }}</strong>
-              </small>
+              <small class="help">{{
+                'movements.available' | t: { count: (availableAtLocation() | num) }
+              }}</small>
             }
           </div>
 
           <div class="form-group">
-            <label for="mv-quantity">Quantité *</label>
+            <label for="mv-quantity">{{ 'movements.quantity' | t }}</label>
             <input id="mv-quantity" type="number" formControlName="quantity" min="1" />
             @if (form.controls.quantity.touched && form.controls.quantity.invalid) {
-              <span class="error">La quantité doit être au moins 1</span>
+              <span class="error">{{ 'movements.quantityError' | t }}</span>
             }
           </div>
         </div>
@@ -327,20 +332,20 @@
         @if (selectedType() === 'IN') {
           <div class="form-row">
             <div class="form-group">
-              <label for="mv-supplier">Fournisseur *</label>
+              <label for="mv-supplier">{{ 'movements.supplier' | t }}</label>
               <select id="mv-supplier" formControlName="supplierId">
-                <option [ngValue]="null">-- Sélectionner un fournisseur --</option>
+                <option [ngValue]="null">{{ 'movements.chooseSupplier' | t }}</option>
                 @for (supplier of suppliers(); track supplier.id) {
                   <option [ngValue]="supplier.id">{{ supplier.nif }} — {{ supplier.name }}</option>
                 }
               </select>
               @if (form.controls.supplierId.touched && form.controls.supplierId.invalid) {
-                <span class="error">Veuillez sélectionner un fournisseur</span>
+                <span class="error">{{ 'movements.supplierRequired' | t }}</span>
               }
             </div>
 
             <div class="form-group">
-              <label for="mv-price">Prix unitaire d'achat (MRU)</label>
+              <label for="mv-price">{{ 'movements.purchasePrice' | t }}</label>
               <input
                 id="mv-price"
                 type="number"
@@ -348,11 +353,9 @@
                 min="0.01"
                 step="0.01"
               />
-              <small class="help"
-                >Alimente le prix moyen pondéré. Vide = valorisé au PMP actuel.</small
-              >
+              <small class="help">{{ 'movements.purchasePriceHelp' | t }}</small>
               @if (form.controls.unitPrice.touched && form.controls.unitPrice.invalid) {
-                <span class="error">Le prix doit être supérieur à 0</span>
+                <span class="error">{{ 'movements.priceError' | t }}</span>
               }
             </div>
           </div>
@@ -361,22 +364,22 @@
         @if (selectedType() === 'OUT') {
           <div class="form-row">
             <div class="form-group">
-              <label for="mv-recipient">Destinataire *</label>
+              <label for="mv-recipient">{{ 'movements.recipient' | t }}</label>
               <input
                 id="mv-recipient"
                 type="text"
                 formControlName="recipient"
-                placeholder="Service, chantier ou bénéficiaire..."
+                [placeholder]="'movements.recipientPlaceholder' | t"
               />
               @if (form.controls.recipient.touched && form.controls.recipient.invalid) {
-                <span class="error">Le destinataire est obligatoire (max 150 caractères)</span>
+                <span class="error">{{ 'movements.recipientError' | t }}</span>
               }
             </div>
 
             <div class="form-group">
-              <label for="mv-permit">Permit *</label>
+              <label for="mv-permit">{{ 'movements.permit' | t }}</label>
               <select id="mv-permit" formControlName="permitId">
-                <option [ngValue]="null">-- Sélectionner un permit --</option>
+                <option [ngValue]="null">{{ 'movements.choosePermit' | t }}</option>
                 @for (permit of activePermits(); track permit.id) {
                   <option [ngValue]="permit.id">
                     {{ permit.code }}{{ permit.label ? ' — ' + permit.label : '' }}
@@ -384,49 +387,52 @@
                 }
               </select>
               @if (form.controls.permitId.touched && form.controls.permitId.invalid) {
-                <span class="error">Le permit est obligatoire pour une sortie</span>
+                <span class="error">{{ 'movements.permitRequired' | t }}</span>
               }
             </div>
           </div>
-          <small class="help price-help"
-            >La sortie est valorisée au prix moyen pondéré en vigueur.</small
-          >
+          <small class="help price-help">{{ 'movements.exitValuation' | t }}</small>
         }
 
         <div class="form-row">
           <div class="form-group">
-            <label for="mv-reason">Commentaire</label>
+            <label for="mv-reason">{{ 'movements.comment' | t }}</label>
             <input
               id="mv-reason"
               type="text"
               formControlName="reason"
               [placeholder]="
-                selectedType() === 'IN' ? 'Ex : Réception fournisseur' : 'Ex : Dotation chantier...'
+                (selectedType() === 'IN'
+                  ? 'movements.commentPlaceholderIn'
+                  : 'movements.commentPlaceholderOut'
+                ) | t
               "
             />
             @if (form.controls.reason.touched && form.controls.reason.invalid) {
-              <span class="error">Le commentaire ne doit pas dépasser 255 caractères</span>
+              <span class="error">{{ 'movements.commentError' | t }}</span>
             }
           </div>
 
           <div class="form-group">
-            <label for="mv-extref">Référence externe</label>
+            <label for="mv-extref">{{ 'movements.externalReference' | t }}</label>
             <input
               id="mv-extref"
               type="text"
               formControlName="externalReference"
-              placeholder="N° facture, bon de livraison..."
+              [placeholder]="'movements.externalReferencePlaceholder' | t"
             />
             @if (
               form.controls.externalReference.touched && form.controls.externalReference.invalid
             ) {
-              <span class="error">La référence ne doit pas dépasser 100 caractères</span>
+              <span class="error">{{ 'movements.externalReferenceError' | t }}</span>
             }
           </div>
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" (click)="closeModal()">Annuler</button>
+          <button type="button" class="btn btn-secondary" (click)="closeModal()">
+            {{ 'common.cancel' | t }}
+          </button>
           <button
             type="submit"
             class="btn"
@@ -434,7 +440,7 @@
             [class.btn-success]="selectedType() === 'IN'"
             [class.btn-primary]="selectedType() === 'OUT'"
           >
-            {{ saving() ? 'Enregistrement...' : 'Valider le mouvement' }}
+            {{ (saving() ? 'common.saving' : 'movements.submit') | t }}
           </button>
         </div>
       </form>
@@ -446,21 +452,15 @@
   <div class="modal-backdrop" (click)="closeCancelModal()">
     <div class="modal" (click)="$event.stopPropagation()">
       <div class="modal-header header-cancel">
-        <h3>↩ Annuler le mouvement #{{ target.id }}</h3>
+        <h3>{{ 'movements.cancelTitle' | t: { id: target.id } }}</h3>
         <button class="close" type="button" (click)="closeCancelModal()">×</button>
       </div>
 
       <p class="cancel-summary">
-        Un mouvement inverse (
-        <strong>{{ target.type === 'IN' ? 'sortie' : 'entrée' }}</strong
-        >, quantité <strong>{{ target.quantity }}</strong
-        >, lieu <strong>{{ target.storageLocationName }}</strong
-        >) sera enregistré pour {{ target.productName }}. Le mouvement d'origine reste conservé pour
-        l'audit
+        {{ 'movements.cancelSummary' | t: cancelSummaryParams(target) }}
         @if (target.type === 'IN') {
-          et le prix moyen pondéré sera recalculé
+          {{ 'movements.cancelPmp' | t }}
         }
-        .
       </p>
 
       @if (cancelError(); as message) {
@@ -468,24 +468,26 @@
       }
 
       <div class="form-group">
-        <label for="cancel-reason">Motif de l'annulation</label>
+        <label for="cancel-reason">{{ 'movements.cancelReason' | t }}</label>
         <input
           id="cancel-reason"
           type="text"
           [formControl]="cancelReason"
-          placeholder="Ex : Erreur de saisie, retour marchandise..."
+          [placeholder]="'movements.cancelReasonPlaceholder' | t"
         />
       </div>
 
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" (click)="closeCancelModal()">Fermer</button>
+        <button type="button" class="btn btn-secondary" (click)="closeCancelModal()">
+          {{ 'common.close' | t }}
+        </button>
         <button
           type="button"
           class="btn btn-danger"
           [disabled]="canceling()"
           (click)="confirmCancel()"
         >
-          {{ canceling() ? 'Annulation...' : "Confirmer l'annulation" }}
+          {{ (canceling() ? 'movements.cancelling' : 'movements.confirmCancel') | t }}
         </button>
       </div>
     </div>

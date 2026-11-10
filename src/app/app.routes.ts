@@ -7,7 +7,7 @@ export const routes: Routes = [
     path: 'login',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/login/login.component').then((m) => m.LoginComponent),
-    title: 'Connexion - Gestion de Stock',
+    title: 'titles.login',
   },
   {
     path: 'change-password',
@@ -16,7 +16,7 @@ export const routes: Routes = [
       import('./features/change-password/change-password.component').then(
         (m) => m.ChangePasswordComponent,
       ),
-    title: 'Changer le mot de passe - Gestion de Stock',
+    title: 'titles.changePassword',
   },
   {
     path: '',
@@ -27,13 +27,13 @@ export const routes: Routes = [
         path: 'dashboard',
         loadComponent: () =>
           import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
-        title: 'Tableau de bord - Gestion de Stock',
+        title: 'titles.dashboard',
       },
       {
         path: 'products',
         loadComponent: () =>
           import('./features/products/products.component').then((m) => m.ProductsComponent),
-        title: 'Produits - Gestion de Stock',
+        title: 'titles.products',
       },
       {
         path: 'products/:id',
@@ -41,25 +41,25 @@ export const routes: Routes = [
           import('./features/product-detail/product-detail.component').then(
             (m) => m.ProductDetailComponent,
           ),
-        title: 'Détail produit - Gestion de Stock',
+        title: 'titles.productDetail',
       },
       {
         path: 'movements',
         loadComponent: () =>
           import('./features/movements/movements.component').then((m) => m.MovementsComponent),
-        title: 'Mouvements - Gestion de Stock',
+        title: 'titles.movements',
       },
       {
         path: 'suppliers',
         loadComponent: () =>
           import('./features/suppliers/suppliers.component').then((m) => m.SuppliersComponent),
-        title: 'Fournisseurs - Gestion de Stock',
+        title: 'titles.suppliers',
       },
       {
         path: 'categories',
         loadComponent: () =>
           import('./features/categories/categories.component').then((m) => m.CategoriesComponent),
-        title: 'Catégories - Gestion de Stock',
+        title: 'titles.categories',
       },
       {
         path: 'reference-data',
@@ -68,14 +68,14 @@ export const routes: Routes = [
           import('./features/reference-data/reference-data.component').then(
             (m) => m.ReferenceDataComponent,
           ),
-        title: 'Lieux & permits - Gestion de Stock',
+        title: 'titles.referenceData',
       },
       {
         path: 'users',
         canActivate: [adminGuard],
         loadComponent: () =>
           import('./features/users/users.component').then((m) => m.UsersComponent),
-        title: 'Utilisateurs - Gestion de Stock',
+        title: 'titles.users',
       },
     ],
   },

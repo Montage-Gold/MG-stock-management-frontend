@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { AuthResponse, ChangePasswordRequest, LoginRequest, Role } from '../models/auth.models';
 import { appEnv } from '../config/env';
+import { I18nService, Language } from '../i18n/i18n.service';
 
 const TOKEN_KEY = 'stock_token';
 const USER_KEY = 'stock_user';
@@ -14,12 +15,14 @@ interface StoredUser {
   fullName: string;
   role: Role;
   mustChangePassword: boolean;
+  language?: Language;
 }
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private http = inject(HttpClient);
   private router = inject(Router);
+  private i18n = inject(I18nService);
 
   private readonly apiUrl = `${appEnv.apiUrl}/auth`;
 
@@ -39,7 +42,12 @@ export class AuthService {
           fullName: response.fullName,
           role: response.role,
           mustChangePassword: response.mustChangePassword,
+          language: response.language,
         };
+        // Langue mémorisée dans le profil (CDC 3.10).
+        if (response.language) {
+          this.i18n.use(response.language);
+        }
         localStorage.setItem(USER_KEY, JSON.stringify(user));
         this.userSignal.set(user);
       }),
@@ -50,6 +58,21 @@ export class AuthService {
     return this.http
       .post<void>(`${this.apiUrl}/change-password`, request)
       .pipe(tap(() => this.setMustChangePassword(false)));
+  }
+
+  /**
+   * Change la langue de l'interface immédiatement, puis la mémorise dans le
+   * profil de l'utilisateur connecté.
+   */
+  changeLanguage(language: Language): Observable<void> {
+    this.i18n.use(language);
+    const current = this.userSignal();
+    if (current) {
+      const updated: StoredUser = { ...current, language };
+      localStorage.setItem(USER_KEY, JSON.stringify(updated));
+      this.userSignal.set(updated);
+    }
+    return this.http.put<void>(`${this.apiUrl}/language`, { language });
   }
 
   setMustChangePassword(value: boolean): void {

@@ -1,3 +1,5 @@
+import { Language } from '../i18n/i18n.service';
+
 export type Role = 'ADMIN' | 'MANAGEMENT';
 
 export interface AuthResponse {
@@ -8,6 +10,7 @@ export interface AuthResponse {
   fullName: string;
   role: Role;
   mustChangePassword: boolean;
+  language: Language;
 }
 
 export interface LoginRequest {
@@ -26,6 +29,7 @@ export interface User {
   fullName: string;
   role: Role;
   active: boolean;
+  language?: Language;
 }
 
 export interface UserRequest {

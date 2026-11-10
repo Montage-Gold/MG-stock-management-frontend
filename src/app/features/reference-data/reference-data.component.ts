@@ -1,24 +1,27 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ReferenceDataService } from '../../core/services/reference-data.service';
 import { Permit, StorageLocation } from '../../core/models/reference-data.models';
 import { ImportReport } from '../../core/models/product.models';
-import { PagedListComponent } from '../../core/components/paged-list/paged-list';
+import { InfiniteListComponent } from '../../core/components/infinite-list/infinite-list';
+import { PagedLoader } from '../../core/components/infinite-list/paged-loader';
 import { apiErrorMessage } from '../../core/http/api-error';
 import { downloadBlob } from '../../core/http/download';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { I18N_PIPES } from '../../core/i18n/i18n.pipes';
 
 /** Administration des lieux de stockage et des permits (ADMIN, CDC 3.8). */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, PagedListComponent, ReactiveFormsModule],
+  imports: [InfiniteListComponent, ReactiveFormsModule, ...I18N_PIPES],
   selector: 'app-reference-data',
   templateUrl: './reference-data.component.html',
   styleUrl: './reference-data.component.scss',
 })
 export class ReferenceDataComponent implements OnInit {
   private readonly service = inject(ReferenceDataService);
+  private readonly i18n = inject(I18nService);
   private readonly fb = new FormBuilder();
 
   readonly errorMessage = signal<string | null>(null);
@@ -32,12 +35,12 @@ export class ReferenceDataComponent implements OnInit {
   });
 
   // ---- Permits
-  readonly permits = signal<Permit[]>([]);
   readonly permitSearch = signal('');
-  readonly permitPage = signal(0);
-  readonly permitTotalPages = signal(0);
-  readonly permitTotal = signal(0);
-  readonly permitsLoading = signal(false);
+  readonly permits = new PagedLoader<Permit>(
+    (page, size) => this.service.permits(this.permitSearch(), page, size),
+    (err) =>
+      this.errorMessage.set(apiErrorMessage(err, this.i18n.t('referenceData.permitsLoadError'))),
+  );
   readonly permitInEdit = signal<Permit | null>(null);
   readonly permitModalOpen = signal(false);
   readonly permitToDelete = signal<Permit | null>(null);
@@ -54,7 +57,7 @@ export class ReferenceDataComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadLocations();
-    this.loadPermits();
+    this.permits.reset();
   }
 
   // ================================================================ lieux
@@ -63,7 +66,9 @@ export class ReferenceDataComponent implements OnInit {
     this.service.locations().subscribe({
       next: (list) => this.locations.set(list),
       error: (err) =>
-        this.errorMessage.set(apiErrorMessage(err, 'Impossible de charger les lieux de stockage.')),
+        this.errorMessage.set(
+          apiErrorMessage(err, this.i18n.t('referenceData.locationsLoadError')),
+        ),
     });
   }
 
@@ -90,7 +95,7 @@ export class ReferenceDataComponent implements OnInit {
         this.locationModalOpen.set(false);
         this.loadLocations();
       },
-      error: (err) => this.modalError.set(apiErrorMessage(err, "Erreur lors de l'enregistrement.")),
+      error: (err) => this.modalError.set(apiErrorMessage(err, this.i18n.t('errors.save'))),
     });
   }
 
@@ -98,38 +103,15 @@ export class ReferenceDataComponent implements OnInit {
     this.errorMessage.set(null);
     this.service.toggleLocation(location.id).subscribe({
       next: () => this.loadLocations(),
-      error: (err) => this.errorMessage.set(apiErrorMessage(err, 'Modification impossible.')),
+      error: (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('errors.update'))),
     });
   }
 
   // ============================================================== permits
 
-  loadPermits(): void {
-    this.permitsLoading.set(true);
-    this.service
-      .permits(this.permitSearch(), this.permitPage(), 20)
-      .pipe(finalize(() => this.permitsLoading.set(false)))
-      .subscribe({
-        next: (page) => {
-          this.permits.set(page.content);
-          this.permitTotal.set(page.totalElements);
-          this.permitTotalPages.set(page.totalPages);
-        },
-        error: (err) =>
-          this.errorMessage.set(apiErrorMessage(err, 'Impossible de charger les permits.')),
-      });
-  }
-
   onPermitSearch(event: Event): void {
     this.permitSearch.set((event.target as HTMLInputElement).value);
-    this.permitPage.set(0);
-    this.loadPermits();
-  }
-
-  goToPermitPage(page: number): void {
-    if (page < 0 || page >= this.permitTotalPages()) return;
-    this.permitPage.set(page);
-    this.loadPermits();
+    this.permits.reset();
   }
 
   openPermit(permit: Permit | null): void {
@@ -162,17 +144,17 @@ export class ReferenceDataComponent implements OnInit {
     call.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {
         this.permitModalOpen.set(false);
-        this.loadPermits();
+        this.permits.reset();
       },
-      error: (err) => this.modalError.set(apiErrorMessage(err, "Erreur lors de l'enregistrement.")),
+      error: (err) => this.modalError.set(apiErrorMessage(err, this.i18n.t('errors.save'))),
     });
   }
 
   togglePermit(permit: Permit): void {
     this.errorMessage.set(null);
     this.service.togglePermit(permit.id).subscribe({
-      next: () => this.loadPermits(),
-      error: (err) => this.errorMessage.set(apiErrorMessage(err, 'Modification impossible.')),
+      next: () => this.permits.reset(),
+      error: (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('errors.update'))),
     });
   }
 
@@ -182,11 +164,11 @@ export class ReferenceDataComponent implements OnInit {
     this.service.deletePermit(permit.id).subscribe({
       next: () => {
         this.permitToDelete.set(null);
-        this.loadPermits();
+        this.permits.reset();
       },
       error: (err) => {
         this.permitToDelete.set(null);
-        this.errorMessage.set(apiErrorMessage(err, 'Suppression impossible.'));
+        this.errorMessage.set(apiErrorMessage(err, this.i18n.t('errors.delete')));
       },
     });
   }
@@ -209,17 +191,16 @@ export class ReferenceDataComponent implements OnInit {
       .subscribe({
         next: (report) => {
           this.importReport.set(report);
-          this.loadPermits();
+          this.permits.reset();
         },
-        error: (err) => this.errorMessage.set(apiErrorMessage(err, "Erreur lors de l'import.")),
+        error: (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('errors.import'))),
       });
   }
 
   downloadTemplate(): void {
     this.service.permitTemplate().subscribe({
-      next: (blob) => downloadBlob(blob, 'modele_permits.xlsx'),
-      error: (err) =>
-        this.errorMessage.set(apiErrorMessage(err, 'Erreur lors du téléchargement du modèle.')),
+      next: (blob) => downloadBlob(blob, this.i18n.t('referenceData.templateFile')),
+      error: (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('errors.template'))),
     });
   }
 }

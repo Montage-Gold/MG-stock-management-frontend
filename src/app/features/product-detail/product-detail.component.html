@@ -1,13 +1,13 @@
 <div class="page">
   @if (loading()) {
-    <p class="loading">Chargement...</p>
+    <p class="loading">{{ 'common.loading' | t }}</p>
   } @else if (errorMessage(); as message) {
     <div class="alert-error">{{ message }}</div>
-    <a routerLink="/products" class="back-link">← Retour aux produits</a>
+    <a routerLink="/products" class="back-link">{{ 'productDetail.back' | t }}</a>
   } @else if (product(); as p) {
     <div class="toolbar">
       <div>
-        <a routerLink="/products" class="back-link">← Retour aux produits</a>
+        <a routerLink="/products" class="back-link">{{ 'productDetail.back' | t }}</a>
         <h1>{{ p.name }}</h1>
         <p>{{ p.reference }} · {{ p.category }}</p>
       </div>
@@ -16,139 +16,147 @@
     <div class="card product-info">
       <div class="info-grid">
         <div class="info-item">
-          <span class="label">Référence</span>
+          <span class="label">{{ 'productDetail.reference' | t }}</span>
           <strong>{{ p.reference }}</strong>
           @if (p.legacyReference) {
-            <small class="muted">Ancienne réf. : {{ p.legacyReference }}</small>
+            <small class="muted">{{
+              'productDetail.legacyReference' | t: { reference: p.legacyReference }
+            }}</small>
           }
         </div>
         <div class="info-item">
-          <span class="label">Catégorie</span>
+          <span class="label">{{ 'productDetail.category' | t }}</span>
           <strong>{{ p.category }} ({{ p.categoryCode }})</strong>
         </div>
         <div class="info-item">
-          <span class="label">Stock total</span>
-          <strong [class.danger]="p.inAlert">{{ p.stockQuantity }}</strong>
+          <span class="label">{{ 'productDetail.totalStock' | t }}</span>
+          <strong [class.danger]="p.inAlert">{{ p.stockQuantity | num }}</strong>
         </div>
         <div class="info-item">
-          <span class="label">Stock par lieu</span>
+          <span class="label">{{ 'productDetail.stockByLocation' | t }}</span>
           <div class="loc-chips">
             @for (loc of p.stockByLocation; track loc.storageLocationId) {
               <span class="loc-chip"
-                >{{ loc.storageLocationName }} <strong>{{ loc.quantity }}</strong></span
+                >{{ loc.storageLocationName }} <strong>{{ loc.quantity | num }}</strong></span
               >
             } @empty {
-              <span class="muted">Aucun stock</span>
+              <span class="muted">{{ 'productDetail.noStock' | t }}</span>
             }
           </div>
         </div>
         <div class="info-item">
-          <span class="label">Seuil minimum</span>
-          <strong>{{ p.minThreshold }}</strong>
+          <span class="label">{{ 'productDetail.threshold' | t }}</span>
+          <strong>{{ p.minThreshold | num }}</strong>
         </div>
         <div class="info-item">
-          <span class="label">Prix moyen pondéré (PMP)</span>
-          <strong>{{ p.averageUnitCost | number: '1.0-2' }} MRU</strong>
+          <span class="label">{{ 'productDetail.pmp' | t }}</span>
+          <strong>{{ 'common.mru' | t: { value: (p.averageUnitCost | num: '1.0-2') } }}</strong>
         </div>
         <div class="info-item">
-          <span class="label">Valeur du stock</span>
-          <strong>{{ p.stockValue | number: '1.0-0' }} MRU</strong>
+          <span class="label">{{ 'productDetail.stockValue' | t }}</span>
+          <strong>{{ 'common.mru' | t: { value: (p.stockValue | num) } }}</strong>
         </div>
         @if (p.description) {
           <div class="info-item full">
-            <span class="label">Description</span>
+            <span class="label">{{ 'productDetail.description' | t }}</span>
             <span>{{ p.description }}</span>
           </div>
         }
       </div>
       @if (p.inAlert) {
-        <div class="alert-badge">⚠ Alerte stock</div>
+        <div class="alert-badge">{{ 'productDetail.alert' | t }}</div>
       }
     </div>
 
     <div class="section-header">
-      <h2>Mouvements</h2>
-      <p>
-        {{ totalMovements() }} mouvement(s)
-        @if (totalMovements() > movements().length) {
-          — les {{ movements().length }} plus récents sont affichés
-        }
-      </p>
+      <h2>{{ 'productDetail.movements' | t }}</h2>
+      <p>{{ 'productDetail.movementsCount' | t: { count: (movements.total() | num) } }}</p>
     </div>
 
-    @if (movements().length === 0) {
-      <div class="card">
-        <p class="empty">Aucun mouvement enregistré pour ce produit.</p>
-      </div>
-    } @else {
-      <div class="card table-card">
-        <div class="table-scroll">
-          <table class="table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Type</th>
-                <th>Quantité</th>
-                <th>Lieu</th>
-                <th>Prix unitaire</th>
-                <th>Fournisseur / Destinataire</th>
-                <th>Permit</th>
-                <th>Commentaire</th>
-                <th>Utilisateur</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (m of movements(); track m.id) {
-                <tr>
-                  <td>{{ m.movementDate | date: 'dd/MM/yyyy HH:mm' }}</td>
-                  <td>
-                    @if (m.type === 'IN') {
-                      <span class="badge badge-success">Entrée</span>
-                    } @else {
-                      <span class="badge badge-danger">Sortie</span>
-                    }
-                    @if (m.reversesId) {
-                      <br /><small class="ref-ext">↩ annule #{{ m.reversesId }}</small>
-                    }
-                    @if (m.reversedById) {
-                      <br /><small class="ref-ext">annulé par #{{ m.reversedById }}</small>
-                    }
-                  </td>
-                  <td>
-                    @if (m.type === 'IN') {
-                      <strong class="qty-in">+{{ m.quantity }}</strong>
-                    } @else {
-                      <strong class="qty-out">-{{ m.quantity }}</strong>
-                    }
-                  </td>
-                  <td>{{ m.storageLocationName }}</td>
-                  <td>{{ m.unitPrice | number: '1.0-2' }} MRU</td>
-                  <td>
-                    @if (m.type === 'IN') {
-                      {{ m.supplierName || '—' }}
-                      @if (m.supplierNif) {
-                        <br /><small class="ref-ext">NIF: {{ m.supplierNif }}</small>
-                      }
-                    } @else {
-                      {{ m.recipient || '—' }}
-                    }
-                  </td>
-                  <td>{{ m.permitCode || '—' }}</td>
-                  <td>
-                    @if (m.reason) {
-                      {{ m.reason }}
-                    }
-                    @if (m.externalReference) {
-                      <br /><small class="ref-ext">Réf. : {{ m.externalReference }}</small>
-                    }
-                  </td>
-                  <td>{{ m.userName }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </div>
+    @if (movementsError(); as message) {
+      <div class="alert-error">{{ message }}</div>
     }
+
+    <div class="card table-card">
+      <app-infinite-list
+        [loading]="movements.loading()"
+        [empty]="movements.items().length === 0"
+        [emptyMessage]="'productDetail.noMovements' | t"
+        [hasMore]="movements.hasMore()"
+        [total]="movements.total()"
+        (loadMore)="movements.loadMore()"
+      >
+        <table class="table">
+          <thead>
+            <tr>
+              <th>{{ 'movements.colDate' | t }}</th>
+              <th>{{ 'movements.colType' | t }}</th>
+              <th>{{ 'movements.colQuantity' | t }}</th>
+              <th>{{ 'movements.colLocation' | t }}</th>
+              <th>{{ 'movements.colUnitPrice' | t }}</th>
+              <th>{{ 'movements.colPartner' | t }}</th>
+              <th>{{ 'movements.colPermit' | t }}</th>
+              <th>{{ 'movements.colComment' | t }}</th>
+              <th>{{ 'movements.colUser' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of movements.items(); track m.id) {
+              <tr>
+                <td>{{ m.movementDate | dt }}</td>
+                <td>
+                  @if (m.type === 'IN') {
+                    <span class="badge badge-success">{{ 'movements.entry' | t }}</span>
+                  } @else {
+                    <span class="badge badge-danger">{{ 'movements.exit' | t }}</span>
+                  }
+                  @if (m.reversesId) {
+                    <br /><small class="ref-ext">{{
+                      'movements.cancels' | t: { id: m.reversesId }
+                    }}</small>
+                  }
+                  @if (m.reversedById) {
+                    <br /><small class="ref-ext">{{
+                      'movements.cancelledByShort' | t: { id: m.reversedById }
+                    }}</small>
+                  }
+                </td>
+                <td>
+                  @if (m.type === 'IN') {
+                    <strong class="qty-in">+{{ m.quantity | num }}</strong>
+                  } @else {
+                    <strong class="qty-out">-{{ m.quantity | num }}</strong>
+                  }
+                </td>
+                <td>{{ m.storageLocationName }}</td>
+                <td>{{ 'common.mru' | t: { value: (m.unitPrice | num: '1.0-2') } }}</td>
+                <td>
+                  @if (m.type === 'IN') {
+                    {{ m.supplierName || ('common.none' | t) }}
+                    @if (m.supplierNif) {
+                      <br /><small class="ref-ext">NIF : {{ m.supplierNif }}</small>
+                    }
+                  } @else {
+                    {{ m.recipient || ('common.none' | t) }}
+                  }
+                </td>
+                <td>{{ m.permitCode || ('common.none' | t) }}</td>
+                <td>
+                  @if (m.reason) {
+                    {{ m.reason }}
+                  }
+                  @if (m.externalReference) {
+                    <br /><small class="ref-ext">{{
+                      'movements.externalRef' | t: { ref: m.externalReference }
+                    }}</small>
+                  }
+                </td>
+                <td>{{ m.userFullName || m.userName }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </app-infinite-list>
+    </div>
   }
 </div>

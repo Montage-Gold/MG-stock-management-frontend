@@ -3,7 +3,6 @@ import { LocationQuantity } from './product.models';
 export interface DashboardStats {
   totalProducts: number;
   productsInAlert: number;
-  totalQuantity: number;
   /** Valeur du stock en MRU, valorisée au PMP. */
   stockValue: number;
   monthlyEntries: number;

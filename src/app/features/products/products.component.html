@@ -1,8 +1,8 @@
 <div class="page">
   <div class="toolbar">
     <div>
-      <h1>Produits</h1>
-      <p>{{ totalElements() }} produit(s) référencé(s)</p>
+      <h1>{{ 'products.title' | t }}</h1>
+      <p>{{ 'products.count' | t: { count: (list.total() | num) } }}</p>
     </div>
 
     <div class="toolbar-actions">
@@ -14,51 +14,61 @@
         (change)="onImportFile($event)"
       />
       <button class="btn btn-secondary" (click)="fileInput.click()" [disabled]="importing()">
-        {{ importing() ? 'Import...' : '📥 Importer Excel' }}
+        {{ (importing() ? 'common.importing' : 'common.importExcel') | t }}
       </button>
-      <button class="btn btn-outline-primary" (click)="downloadTemplate()">⬇ Modèle</button>
+      <button class="btn btn-outline-primary" (click)="downloadTemplate()">
+        {{ 'common.template' | t }}
+      </button>
       <button class="btn btn-secondary" (click)="exportExcel()" [disabled]="exporting()">
-        {{ exporting() ? 'Export...' : '📤 Exporter Excel' }}
+        {{ (exporting() ? 'common.exporting' : 'common.exportExcel') | t }}
       </button>
-      <button class="btn btn-primary" (click)="openCreate()">+ Nouveau produit</button>
+      <button class="btn btn-primary" (click)="openCreate()">{{ 'products.new' | t }}</button>
     </div>
   </div>
 
   <div class="card filters-bar">
     <div class="filter">
-      <label for="product-search">Recherche</label>
+      <label for="product-search">{{ 'products.search' | t }}</label>
       <input
         id="product-search"
         type="search"
-        placeholder="Référence, nom, description, catégorie..."
+        [placeholder]="'products.searchPlaceholder' | t"
         [value]="search()"
         (input)="onSearch($event)"
       />
     </div>
     <div class="filter">
-      <label for="filter-category">Catégorie</label>
+      <label for="filter-category">{{ 'products.category' | t }}</label>
       <select id="filter-category" (change)="onCategoryFilter($event)">
-        <option value="">Toutes</option>
+        <option value="">{{ 'common.allFeminine' | t }}</option>
         @for (category of categories(); track category.id) {
-          <option [value]="category.id">{{ category.code }} — {{ category.name }}</option>
+          <option [value]="category.id" [selected]="filterCategoryId() === category.id">
+            {{ category.code }} — {{ category.name }}
+          </option>
         }
       </select>
     </div>
     <div class="filter">
-      <label for="filter-location">Lieu de stockage</label>
+      <label for="filter-location">{{ 'products.location' | t }}</label>
       <select id="filter-location" (change)="onLocationFilter($event)">
-        <option value="">Tous</option>
+        <option value="">{{ 'common.all' | t }}</option>
         @for (location of locations(); track location.id) {
-          <option [value]="location.id">{{ location.name }}</option>
+          <option [value]="location.id" [selected]="filterLocationId() === location.id">
+            {{ location.name }}
+          </option>
         }
       </select>
     </div>
     <div class="filter">
-      <label for="filter-alert">État</label>
+      <label for="filter-alert">{{ 'products.state' | t }}</label>
       <select id="filter-alert" (change)="onAlertFilter($event)">
-        <option value="">Tous</option>
-        <option value="true">En alerte</option>
-        <option value="false">Stock OK</option>
+        <option value="" [selected]="filterAlert() === ''">{{ 'common.all' | t }}</option>
+        <option value="true" [selected]="filterAlert() === 'true'">
+          {{ 'products.inAlert' | t }}
+        </option>
+        <option value="false" [selected]="filterAlert() === 'false'">
+          {{ 'products.stockOk' | t }}
+        </option>
       </select>
     </div>
   </div>
@@ -71,17 +81,15 @@
   @if (importReport(); as report) {
     <div class="import-report">
       <div class="summary">
-        <span>
-          Import terminé : <strong>{{ report.created }}</strong> produit(s) créé(s),
-          <strong>{{ report.skipped }}</strong> ligne(s) rejetée(s) sur {{ report.total }}. Un stock
-          initial crée une entrée « Inventaire initial ».
-        </span>
-        <button class="btn btn-secondary btn-sm" (click)="importReport.set(null)">Fermer</button>
+        <span>{{ 'importReport.products' | t: report }}</span>
+        <button class="btn btn-secondary btn-sm" (click)="importReport.set(null)">
+          {{ 'common.close' | t }}
+        </button>
       </div>
       @if (report.errors.length > 0) {
         <ul>
           @for (error of report.errors; track error.row) {
-            <li>Ligne {{ error.row }} : {{ error.message }}</li>
+            <li>{{ 'importReport.line' | t: error }}</li>
           }
         </ul>
       }
@@ -89,36 +97,38 @@
   }
 
   <div class="card table-card">
-    <app-paged-list
-      [loading]="loading()"
-      [empty]="products().length === 0"
-      emptyMessage="Aucun produit trouvé."
-      [page]="page()"
-      [totalPages]="totalPages()"
-      (pageChange)="goToPage($event)"
+    <app-infinite-list
+      [loading]="list.loading()"
+      [empty]="list.items().length === 0"
+      [emptyMessage]="'products.empty' | t"
+      [hasMore]="list.hasMore()"
+      [total]="list.total()"
+      (loadMore)="list.loadMore()"
     >
       <table class="table">
         <thead>
           <tr>
-            <th>Référence</th>
-            <th>Nom</th>
-            <th>Catégorie</th>
-            <th>Stock</th>
-            <th>Par lieu</th>
-            <th>Seuil min.</th>
-            <th>PMP</th>
-            <th>Valeur</th>
-            <th>État</th>
-            <th>Actions</th>
+            <th>{{ 'products.colReference' | t }}</th>
+            <th>{{ 'products.colName' | t }}</th>
+            <th>{{ 'products.colCategory' | t }}</th>
+            <th>{{ 'products.colStock' | t }}</th>
+            <th>{{ 'products.colByLocation' | t }}</th>
+            <th>{{ 'products.colThreshold' | t }}</th>
+            <th>{{ 'products.colPmp' | t }}</th>
+            <th>{{ 'products.colValue' | t }}</th>
+            <th>{{ 'products.colState' | t }}</th>
+            <th>{{ 'common.actions' | t }}</th>
           </tr>
         </thead>
         <tbody>
-          @for (product of products(); track product.id) {
+          @for (product of list.items(); track product.id) {
             <tr>
               <td>
                 <code>{{ product.reference }}</code>
                 @if (product.legacyReference) {
-                  <br /><small class="muted">ex-{{ product.legacyReference }}</small>
+                  <br /><small class="muted">{{
+                    'products.legacy' | t: { reference: product.legacyReference }
+                  }}</small>
                 }
               </td>
               <td>
@@ -132,36 +142,36 @@
               </td>
               <td>{{ product.category }}</td>
               <td>
-                <strong>{{ product.stockQuantity }}</strong>
+                <strong>{{ product.stockQuantity | num }}</strong>
               </td>
               <td>
                 <div class="loc-chips">
                   @for (loc of product.stockByLocation; track loc.storageLocationId) {
                     <span class="loc-chip"
-                      >{{ loc.storageLocationName }} <strong>{{ loc.quantity }}</strong></span
+                      >{{ loc.storageLocationName }} <strong>{{ loc.quantity | num }}</strong></span
                     >
                   } @empty {
-                    <span class="muted">—</span>
+                    <span class="muted">{{ 'common.none' | t }}</span>
                   }
                 </div>
               </td>
-              <td>{{ product.minThreshold }}</td>
-              <td>{{ product.averageUnitCost | number: '1.0-2' }} MRU</td>
-              <td>{{ product.stockValue | number: '1.0-0' }} MRU</td>
+              <td>{{ product.minThreshold | num }}</td>
+              <td>{{ 'common.mru' | t: { value: (product.averageUnitCost | num: '1.0-2') } }}</td>
+              <td>{{ 'common.mru' | t: { value: (product.stockValue | num) } }}</td>
               <td>
                 @if (product.inAlert) {
-                  <span class="badge badge-danger">⚠ Alerte stock</span>
+                  <span class="badge badge-danger">{{ 'products.badgeAlert' | t }}</span>
                 } @else {
-                  <span class="badge badge-success">✓ OK</span>
+                  <span class="badge badge-success">{{ 'products.badgeOk' | t }}</span>
                 }
               </td>
               <td class="actions-cell">
                 <button class="btn btn-secondary btn-sm" (click)="openEdit(product)">
-                  Modifier
+                  {{ 'common.edit' | t }}
                 </button>
                 @if (canDelete()) {
                   <button class="btn btn-danger btn-sm" (click)="confirmDelete(product)">
-                    Supprimer
+                    {{ 'common.delete' | t }}
                   </button>
                 }
               </td>
@@ -169,7 +179,7 @@
           }
         </tbody>
       </table>
-    </app-paged-list>
+    </app-infinite-list>
   </div>
 </div>
 
@@ -177,7 +187,7 @@
   <div class="modal-backdrop" (click)="closeModal()">
     <div class="modal" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>{{ productInEdit() ? 'Modifier le produit' : 'Nouveau produit' }}</h3>
+        <h3>{{ (productInEdit() ? 'products.editTitle' : 'products.createTitle') | t }}</h3>
         <button class="close" type="button" (click)="closeModal()">×</button>
       </div>
 
@@ -188,87 +198,87 @@
       <form [formGroup]="form" (ngSubmit)="save()">
         <div class="form-row">
           <div class="form-group">
-            <label for="product-category">Catégorie *</label>
+            <label for="product-category">{{ 'products.categoryLabel' | t }}</label>
             <select
               id="product-category"
               formControlName="categoryId"
               (change)="onCategoryChange()"
             >
-              <option [ngValue]="null">-- Sélectionner une catégorie --</option>
+              <option [ngValue]="null">{{ 'products.chooseCategory' | t }}</option>
               @for (category of categories(); track category.id) {
                 <option [ngValue]="category.id">{{ category.code }} — {{ category.name }}</option>
               }
             </select>
             @if (form.controls.categoryId.touched && form.controls.categoryId.invalid) {
-              <span class="error">Veuillez sélectionner une catégorie</span>
+              <span class="error">{{ 'products.categoryRequired' | t }}</span>
             }
           </div>
 
           <div class="form-group">
-            <label for="product-reference">Référence</label>
+            <label for="product-reference">{{ 'products.reference' | t }}</label>
             <input
               id="product-reference"
               type="text"
               [value]="referencePreview() ?? productInEdit()?.reference ?? ''"
               readonly
-              placeholder="Choisissez une catégorie"
+              [placeholder]="'products.referencePlaceholder' | t"
             />
             <small class="help">
-              @if (productInEdit() && referencePreview()) {
-                Nouvelle référence attribuée car la catégorie change.
-              } @else {
-                Générée automatiquement : code catégorie + numéro.
-              }
+              {{
+                (productInEdit() && referencePreview()
+                  ? 'products.referenceChanged'
+                  : 'products.referenceHelp'
+                ) | t
+              }}
             </small>
           </div>
         </div>
 
         <div class="form-group">
-          <label for="product-name">Nom du produit *</label>
+          <label for="product-name">{{ 'products.name' | t }}</label>
           <input
             id="product-name"
             type="text"
             formControlName="name"
-            placeholder="Nom du produit"
+            [placeholder]="'products.namePlaceholder' | t"
           />
           @if (form.controls.name.touched && form.controls.name.invalid) {
-            <span class="error">Nom obligatoire (max 100 caractères)</span>
+            <span class="error">{{ 'products.nameError' | t }}</span>
           }
         </div>
 
         <div class="form-group">
-          <label for="product-description">Description</label>
+          <label for="product-description">{{ 'products.description' | t }}</label>
           <textarea
             id="product-description"
             formControlName="description"
             rows="2"
-            placeholder="Libellé selon la nomenclature Montage Gold"
+            [placeholder]="'products.descriptionPlaceholder' | t"
           ></textarea>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label for="product-threshold">Seuil minimum d'alerte *</label>
+            <label for="product-threshold">{{ 'products.threshold' | t }}</label>
             <input id="product-threshold" type="number" formControlName="minThreshold" min="0" />
             @if (form.controls.minThreshold.touched && form.controls.minThreshold.invalid) {
-              <span class="error">Valeur invalide</span>
+              <span class="error">{{ 'validation.invalidValue' | t }}</span>
             }
           </div>
 
           <div class="form-group">
-            <label>Stock et prix</label>
-            <small class="help">
-              Le stock (par lieu) et le prix moyen pondéré sont calculés à partir des mouvements.
-              Utilisez « Nouvelle entrée » dans Mouvements pour approvisionner.
-            </small>
+            <label>{{ 'products.stockAndPrice' | t }}</label>
+            <small class="help">{{ 'products.stockAndPriceHelp' | t }}</small>
           </div>
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" (click)="closeModal()">Annuler</button>
+          <button type="button" class="btn btn-secondary" (click)="closeModal()">
+            {{ 'common.cancel' | t }}
+          </button>
           <button type="submit" class="btn btn-primary" [disabled]="saving()">
             {{
-              saving() ? 'Enregistrement...' : productInEdit() ? 'Enregistrer' : 'Créer le produit'
+              (saving() ? 'common.saving' : productInEdit() ? 'common.save' : 'products.create') | t
             }}
           </button>
         </div>
@@ -281,18 +291,18 @@
   <div class="modal-backdrop" (click)="deleteInProgress.set(null)">
     <div class="modal small" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>Confirmer la suppression</h3>
+        <h3>{{ 'common.confirmDelete' | t }}</h3>
         <button class="close" type="button" (click)="deleteInProgress.set(null)">×</button>
       </div>
       <div class="confirm-body">
-        Voulez-vous vraiment supprimer le produit
-        <strong>« {{ product.name }} »</strong> ({{ product.reference }}) ? Cette action est
-        irréversible.
+        {{ 'products.deleteConfirm' | t: product }} {{ 'common.irreversible' | t }}
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" (click)="deleteInProgress.set(null)">Annuler</button>
+        <button class="btn btn-secondary" (click)="deleteInProgress.set(null)">
+          {{ 'common.cancel' | t }}
+        </button>
         <button class="btn btn-danger delete-btn" [disabled]="deleting()" (click)="delete()">
-          Supprimer définitivement
+          {{ 'common.deleteForever' | t }}
         </button>
       </div>
     </div>

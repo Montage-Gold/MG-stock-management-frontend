@@ -1,34 +1,38 @@
 <div class="page">
   <div class="toolbar">
     <div>
-      <h1>Utilisateurs</h1>
-      <p>Gestion des comptes (réservé aux administrateurs)</p>
+      <h1>{{ 'users.title' | t }}</h1>
+      <p>{{ 'users.subtitle' | t }} · {{ 'users.count' | t: { count: (users().length | num) } }}</p>
     </div>
 
     <div class="toolbar-actions">
-      <button class="btn btn-primary" (click)="openCreate()">+ Nouvel utilisateur</button>
+      <button class="btn btn-primary" (click)="openCreate()">{{ 'users.new' | t }}</button>
     </div>
   </div>
 
   @if (errorMessage(); as message) {
-    <div class="alert-error">{{ message }}</div>
+    @if (!modalOpen()) {
+      <div class="alert-error">{{ message }}</div>
+    }
   }
 
   <div class="card table-card">
-    <app-paged-list
+    <app-infinite-list
       [loading]="loading()"
       [empty]="users().length === 0"
-      emptyMessage="Aucun utilisateur."
-      [paginated]="false"
+      [emptyMessage]="'users.empty' | t"
+      [hasMore]="false"
+      [total]="users().length"
     >
       <table class="table">
         <thead>
           <tr>
-            <th>Nom d'utilisateur</th>
-            <th>Nom complet</th>
-            <th>Rôle</th>
-            <th>Statut</th>
-            <th>Actions</th>
+            <th>{{ 'users.colUsername' | t }}</th>
+            <th>{{ 'users.colFullName' | t }}</th>
+            <th>{{ 'users.colRole' | t }}</th>
+            <th>{{ 'users.colLanguage' | t }}</th>
+            <th>{{ 'common.status' | t }}</th>
+            <th>{{ 'common.actions' | t }}</th>
           </tr>
         </thead>
         <tbody>
@@ -42,42 +46,45 @@
               </td>
               <td>
                 @if (user.role === 'ADMIN') {
-                  <span class="badge badge-primary">Administrateur</span>
+                  <span class="badge badge-primary">{{ 'users.roleAdmin' | t }}</span>
                 } @else {
-                  <span class="badge badge-warning">Gestionnaire</span>
+                  <span class="badge badge-warning">{{ 'users.roleManagement' | t }}</span>
                 }
               </td>
+              <td>{{ 'lang.' + (user.language || 'fr') | t }}</td>
               <td>
                 @if (user.active) {
-                  <span class="badge badge-success">Actif</span>
+                  <span class="badge badge-success">{{ 'common.active' | t }}</span>
                 } @else {
-                  <span class="badge badge-danger">Désactivé</span>
+                  <span class="badge badge-danger">{{ 'users.disabled' | t }}</span>
                 }
               </td>
               <td class="actions-cell">
-                <button class="btn btn-secondary btn-sm" (click)="openEdit(user)">Modifier</button>
+                <button class="btn btn-secondary btn-sm" (click)="openEdit(user)">
+                  {{ 'common.edit' | t }}
+                </button>
                 <button
                   class="btn btn-secondary btn-sm"
                   [disabled]="user.id === auth.currentUser()?.id && user.active"
                   [title]="
                     user.id === auth.currentUser()?.id && user.active
-                      ? 'Impossible de désactiver votre propre compte'
+                      ? ('users.selfDeactivation' | t)
                       : ''
                   "
                   (click)="toggleActive(user)"
                 >
-                  {{ user.active ? 'Désactiver' : 'Activer' }}
+                  {{ (user.active ? 'common.deactivate' : 'common.activate') | t }}
                 </button>
                 <button
                   class="btn btn-secondary btn-sm"
-                  title="Réinitialiser le mot de passe"
+                  [title]="'users.resetPasswordTitle' | t"
                   (click)="confirmReset(user)"
                 >
-                  Réinitialiser
+                  {{ 'users.resetPassword' | t }}
                 </button>
                 @if (user.id !== auth.currentUser()?.id) {
                   <button class="btn btn-danger btn-sm" (click)="confirmDelete(user)">
-                    Supprimer
+                    {{ 'common.delete' | t }}
                   </button>
                 }
               </td>
@@ -85,7 +92,7 @@
           }
         </tbody>
       </table>
-    </app-paged-list>
+    </app-infinite-list>
   </div>
 </div>
 
@@ -93,7 +100,7 @@
   <div class="modal-backdrop" (click)="closeModal()">
     <div class="modal" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>{{ userInEdit() ? "Modifier l'utilisateur" : 'Nouvel utilisateur' }}</h3>
+        <h3>{{ (userInEdit() ? 'users.editTitle' : 'users.createTitle') | t }}</h3>
         <button class="close" type="button" (click)="closeModal()">×</button>
       </div>
 
@@ -103,44 +110,58 @@
 
       <form [formGroup]="form" (ngSubmit)="save()">
         <div class="form-group">
-          <label>Nom d'utilisateur *</label>
-          <input type="text" formControlName="username" placeholder="Ex : jdupont" />
+          <label for="user-username">{{ 'users.username' | t }}</label>
+          <input
+            id="user-username"
+            type="text"
+            formControlName="username"
+            [placeholder]="'users.usernamePlaceholder' | t"
+          />
           @if (form.controls.username.touched && form.controls.username.invalid) {
-            <span class="error">Entre 3 et 50 caractères requis</span>
+            <span class="error">{{ 'users.usernameError' | t }}</span>
           }
         </div>
 
         <div class="form-group">
-          <label>Nom complet *</label>
-          <input type="text" formControlName="fullName" placeholder="Ex : Jean Dupont" />
+          <label for="user-fullname">{{ 'users.fullName' | t }}</label>
+          <input
+            id="user-fullname"
+            type="text"
+            formControlName="fullName"
+            [placeholder]="'users.fullNamePlaceholder' | t"
+          />
           @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
-            <span class="error">Le nom complet est obligatoire</span>
+            <span class="error">{{ 'users.fullNameError' | t }}</span>
           }
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label>Rôle *</label>
-            <select formControlName="role">
-              <option value="MANAGEMENT">Gestionnaire de stock</option>
-              <option value="ADMIN">Administrateur</option>
+            <label for="user-role">{{ 'users.role' | t }}</label>
+            <select id="user-role" formControlName="role">
+              <option value="MANAGEMENT">{{ 'users.roleManagementLong' | t }}</option>
+              <option value="ADMIN">{{ 'users.roleAdmin' | t }}</option>
             </select>
           </div>
 
           <div class="form-group">
-            <label> Mot de passe {{ userInEdit() ? '(laisser vide pour conserver)' : '*' }} </label>
+            <label for="user-password">
+              {{ (userInEdit() ? 'users.passwordKeep' : 'users.password') | t }}
+            </label>
             <input
+              id="user-password"
               type="password"
               formControlName="password"
               autocomplete="new-password"
-              [placeholder]="passwordHint"
+              [placeholder]="'validation.passwordHint' | t"
             />
             @if (form.controls.password.touched && form.controls.password.invalid) {
               <span class="error">
                 {{
-                  form.controls.password.errors?.['required']
-                    ? 'Le mot de passe est obligatoire'
-                    : passwordHint
+                  (form.controls.password.errors?.['required']
+                    ? 'users.passwordRequired'
+                    : 'validation.passwordHint'
+                  ) | t
                 }}
               </span>
             }
@@ -150,19 +171,22 @@
         <div class="checkbox-group">
           <label class="switch-label">
             <input type="checkbox" formControlName="active" />
-            Compte actif
+            {{ 'users.accountActive' | t }}
           </label>
         </div>
 
         <div class="role-hint">
-          <strong>Gestionnaire :</strong> produits, entrées/sorties, tableau de bord.<br />
-          <strong>Administrateur :</strong> tout + gestion des utilisateurs.
+          <strong>{{ 'users.roleHintManagement' | t }}</strong>
+          {{ 'users.roleHintManagementText' | t }}<br />
+          <strong>{{ 'users.roleHintAdmin' | t }}</strong> {{ 'users.roleHintAdminText' | t }}
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" (click)="closeModal()">Annuler</button>
+          <button type="button" class="btn btn-secondary" (click)="closeModal()">
+            {{ 'common.cancel' | t }}
+          </button>
           <button type="submit" class="btn btn-primary" [disabled]="saving()">
-            {{ saving() ? 'Enregistrement...' : userInEdit() ? 'Enregistrer' : 'Créer le compte' }}
+            {{ (saving() ? 'common.saving' : userInEdit() ? 'common.save' : 'users.create') | t }}
           </button>
         </div>
       </form>
@@ -174,17 +198,16 @@
   <div class="modal-backdrop" (click)="deleteInProgress.set(null)">
     <div class="modal small" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>Confirmer la suppression</h3>
+        <h3>{{ 'common.confirmDelete' | t }}</h3>
         <button class="close" type="button" (click)="deleteInProgress.set(null)">×</button>
       </div>
-      <div class="confirm-body">
-        Voulez-vous vraiment supprimer le compte
-        <strong>« {{ user.username }} »</strong> ?
-      </div>
+      <div class="confirm-body">{{ 'users.deleteConfirm' | t: user }}</div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" (click)="deleteInProgress.set(null)">Annuler</button>
+        <button class="btn btn-secondary" (click)="deleteInProgress.set(null)">
+          {{ 'common.cancel' | t }}
+        </button>
         <button class="btn btn-danger delete-btn" [disabled]="deleting()" (click)="delete()">
-          Supprimer définitivement
+          {{ 'common.deleteForever' | t }}
         </button>
       </div>
     </div>
@@ -195,20 +218,16 @@
   <div class="modal-backdrop" (click)="resetTarget.set(null)">
     <div class="modal small" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>Réinitialiser le mot de passe</h3>
+        <h3>{{ 'users.resetPasswordTitle' | t }}</h3>
         <button class="close" type="button" (click)="resetTarget.set(null)">×</button>
       </div>
-      <div class="confirm-body">
-        Générer un mot de passe temporaire pour <strong>« {{ user.username }} »</strong> ? Son mot
-        de passe actuel cessera de fonctionner et il devra en définir un nouveau à sa prochaine
-        connexion. Ses données et son historique sont conservés.
-      </div>
+      <div class="confirm-body">{{ 'users.resetConfirm' | t: user }}</div>
       <div class="modal-footer">
         <button class="btn btn-secondary" type="button" (click)="resetTarget.set(null)">
-          Annuler
+          {{ 'common.cancel' | t }}
         </button>
         <button class="btn btn-primary" type="button" [disabled]="resetting()" (click)="reset()">
-          {{ resetting() ? 'Génération...' : 'Générer' }}
+          {{ (resetting() ? 'users.generating' : 'users.generate') | t }}
         </button>
       </div>
     </div>
@@ -219,22 +238,21 @@
   <div class="modal-backdrop" (click)="closeResetResult()">
     <div class="modal small" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>Mot de passe temporaire généré</h3>
+        <h3>{{ 'users.tempPasswordTitle' | t }}</h3>
         <button class="close" type="button" (click)="closeResetResult()">×</button>
       </div>
       <div class="confirm-body">
-        Transmettez ce mot de passe à l'utilisateur : il ne sera plus affiché après la fermeture de
-        cette fenêtre, et il devra en définir un nouveau à sa prochaine connexion.
+        {{ 'users.tempPasswordText' | t }}
         <div class="temp-password-row">
           <code class="temp-password">{{ password }}</code>
           <button class="btn btn-secondary btn-sm" type="button" (click)="copyTemporaryPassword()">
-            {{ copiedPassword() ? 'Copié ✓' : 'Copier' }}
+            {{ (copiedPassword() ? 'users.copied' : 'users.copy') | t }}
           </button>
         </div>
       </div>
       <div class="modal-footer">
         <button class="btn btn-primary" type="button" (click)="closeResetResult()">
-          J'ai noté le mot de passe
+          {{ 'users.noted' | t }}
         </button>
       </div>
     </div>

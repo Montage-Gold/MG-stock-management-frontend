@@ -1,45 +1,47 @@
 <div class="page">
   <div class="toolbar">
     <div>
-      <h1>Catégories</h1>
-      <p>{{ totalElements() }} catégorie(s) référencée(s)</p>
+      <h1>{{ 'categories.title' | t }}</h1>
+      <p>{{ 'categories.count' | t: { count: (list.total() | num) } }}</p>
     </div>
 
     <div class="toolbar-actions">
       <input
         type="search"
-        placeholder="Rechercher par nom ou code..."
+        [placeholder]="'categories.searchPlaceholder' | t"
         [value]="search()"
         (input)="onSearch($event)"
       />
-      <button class="btn btn-primary" (click)="openCreate()">+ Nouvelle catégorie</button>
+      <button class="btn btn-primary" (click)="openCreate()">{{ 'categories.new' | t }}</button>
     </div>
   </div>
 
   @if (errorMessage(); as message) {
-    <div class="alert-error">{{ message }}</div>
+    @if (!modalOpen()) {
+      <div class="alert-error">{{ message }}</div>
+    }
   }
 
   <div class="card table-card">
-    <app-paged-list
-      [loading]="loading()"
-      [empty]="categories().length === 0"
-      emptyMessage="Aucune catégorie trouvée. Créez votre première catégorie !"
-      [page]="page()"
-      [totalPages]="totalPages()"
-      (pageChange)="goToPage($event)"
+    <app-infinite-list
+      [loading]="list.loading()"
+      [empty]="list.items().length === 0"
+      [emptyMessage]="'categories.empty' | t"
+      [hasMore]="list.hasMore()"
+      [total]="list.total()"
+      (loadMore)="list.loadMore()"
     >
       <table class="table">
         <thead>
           <tr>
-            <th>Code</th>
-            <th>Nom</th>
-            <th>Description</th>
-            <th>Actions</th>
+            <th>{{ 'categories.colCode' | t }}</th>
+            <th>{{ 'categories.colName' | t }}</th>
+            <th>{{ 'categories.colDescription' | t }}</th>
+            <th>{{ 'common.actions' | t }}</th>
           </tr>
         </thead>
         <tbody>
-          @for (category of categories(); track category.id) {
+          @for (category of list.items(); track category.id) {
             <tr>
               <td>
                 <code>{{ category.code }}</code>
@@ -47,18 +49,18 @@
               <td>
                 <strong>{{ category.name }}</strong>
               </td>
-              <td>{{ category.description || '—' }}</td>
+              <td>{{ category.description || ('common.none' | t) }}</td>
               <td>
                 <div class="actions-cell">
                   <button class="btn btn-secondary btn-sm" (click)="openEdit(category)">
-                    Modifier
+                    {{ 'common.edit' | t }}
                   </button>
                   @if (canDelete()) {
                     <button
                       class="btn btn-danger btn-sm delete-btn"
                       (click)="confirmDelete(category)"
                     >
-                      Supprimer
+                      {{ 'common.delete' | t }}
                     </button>
                   }
                 </div>
@@ -67,7 +69,7 @@
           }
         </tbody>
       </table>
-    </app-paged-list>
+    </app-infinite-list>
   </div>
 </div>
 
@@ -75,7 +77,7 @@
   <div class="modal-backdrop" (click)="closeModal()">
     <div class="modal" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>{{ categoryInEdit() ? 'Modifier la catégorie' : 'Nouvelle catégorie' }}</h3>
+        <h3>{{ (categoryInEdit() ? 'categories.editTitle' : 'categories.createTitle') | t }}</h3>
         <button class="close" type="button" (click)="closeModal()">×</button>
       </div>
 
@@ -85,52 +87,52 @@
 
       <form [formGroup]="form" (ngSubmit)="save()">
         <div class="form-group">
-          <label>Nom de la catégorie *</label>
+          <label for="category-name">{{ 'categories.name' | t }}</label>
           <input
+            id="category-name"
             type="text"
             formControlName="name"
-            placeholder="Ex : Informatique, Fournitures..."
+            [placeholder]="'categories.namePlaceholder' | t"
           />
           @if (form.controls.name.touched && form.controls.name.invalid) {
-            <span class="error">Nom obligatoire (max 50 caractères)</span>
+            <span class="error">{{ 'categories.nameError' | t }}</span>
           }
         </div>
 
         <div class="form-group">
-          <label for="category-code">Code *</label>
+          <label for="category-code">{{ 'categories.code' | t }}</label>
           <input
             id="category-code"
             type="text"
             formControlName="code"
             maxlength="10"
-            placeholder="Ex : INF"
+            [placeholder]="'categories.codePlaceholder' | t"
             class="uppercase"
           />
           <small class="help">
-            Préfixe des références produits (ex. INF-001). 2 à 10 lettres ou chiffres.
+            {{ 'categories.codeHelp' | t }}
             @if (categoryInEdit()) {
-              Le modifier met à jour les références des produits de la catégorie.
+              {{ 'categories.codeHelpEdit' | t }}
             }
           </small>
           @if (form.controls.code.touched && form.controls.code.invalid) {
-            <span class="error">Code obligatoire : 2 à 10 lettres ou chiffres, sans espace</span>
+            <span class="error">{{ 'categories.codeError' | t }}</span>
           }
         </div>
 
         <div class="form-group">
-          <label for="category-description">Description</label>
+          <label for="category-description">{{ 'categories.description' | t }}</label>
           <textarea id="category-description" formControlName="description" rows="2"></textarea>
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" (click)="closeModal()">Annuler</button>
+          <button type="button" class="btn btn-secondary" (click)="closeModal()">
+            {{ 'common.cancel' | t }}
+          </button>
           <button type="submit" class="btn btn-primary" [disabled]="saving()">
             {{
-              saving()
-                ? 'Enregistrement...'
-                : categoryInEdit()
-                  ? 'Enregistrer'
-                  : 'Créer la catégorie'
+              (saving() ? 'common.saving' : categoryInEdit() ? 'common.save' : 'categories.create')
+                | t
             }}
           </button>
         </div>
@@ -143,17 +145,18 @@
   <div class="modal-backdrop" (click)="deleteInProgress.set(null)">
     <div class="modal small" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>Confirmer la suppression</h3>
+        <h3>{{ 'common.confirmDelete' | t }}</h3>
         <button class="close" type="button" (click)="deleteInProgress.set(null)">×</button>
       </div>
       <div class="confirm-body">
-        Voulez-vous vraiment supprimer la catégorie
-        <strong>« {{ category.name }} »</strong> ? Cette action est irréversible.
+        {{ 'categories.deleteConfirm' | t: category }} {{ 'common.irreversible' | t }}
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" (click)="deleteInProgress.set(null)">Annuler</button>
+        <button class="btn btn-secondary" (click)="deleteInProgress.set(null)">
+          {{ 'common.cancel' | t }}
+        </button>
         <button class="btn btn-danger delete-btn" [disabled]="deleting()" (click)="delete()">
-          Supprimer définitivement
+          {{ 'common.deleteForever' | t }}
         </button>
       </div>
     </div>

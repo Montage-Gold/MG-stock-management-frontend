@@ -6,37 +6,39 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CommonModule, DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { SupplierService } from '../../core/services/supplier.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Supplier, SupplierRequest } from '../../core/models/supplier.models';
-import { ImportReport, PageResponse } from '../../core/models/product.models';
-import { PagedListComponent } from '../../core/components/paged-list/paged-list';
+import { ImportReport } from '../../core/models/product.models';
+import { InfiniteListComponent } from '../../core/components/infinite-list/infinite-list';
+import { PagedLoader } from '../../core/components/infinite-list/paged-loader';
 import { apiErrorMessage } from '../../core/http/api-error';
 import { downloadBlob } from '../../core/http/download';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { I18N_PIPES } from '../../core/i18n/i18n.pipes';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, PagedListComponent, ReactiveFormsModule, DatePipe],
+  imports: [InfiniteListComponent, ReactiveFormsModule, ...I18N_PIPES],
   selector: 'app-suppliers',
   templateUrl: './suppliers.component.html',
   styleUrl: './suppliers.component.scss',
 })
 export class SuppliersComponent implements OnInit {
   private readonly supplierService = inject(SupplierService);
+  private readonly i18n = inject(I18nService);
   readonly auth = inject(AuthService);
   private readonly fb = new FormBuilder();
 
-  readonly suppliers = signal<Supplier[]>([]);
-  readonly totalElements = signal(0);
-  readonly page = signal(0);
-  readonly size = signal(10);
-  readonly totalPages = signal(0);
-  readonly loading = signal(false);
-
   readonly search = signal('');
+
+  readonly list = new PagedLoader<Supplier>(
+    (page, size) => this.supplierService.findAll(this.search(), page, size),
+    (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('suppliers.loadError'))),
+  );
+
   readonly modalOpen = signal(false);
   readonly supplierInEdit = signal<Supplier | null>(null);
   readonly deleteInProgress = signal<Supplier | null>(null);
@@ -57,46 +59,25 @@ export class SuppliersComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.supplierService
-      .findAll(this.search(), this.page(), this.size())
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: (response: PageResponse<Supplier>) => {
-          this.suppliers.set(response.content);
-          this.totalElements.set(response.totalElements);
-          this.totalPages.set(response.totalPages);
-        },
-        error: (err) =>
-          this.errorMessage.set(apiErrorMessage(err, 'Impossible de charger les fournisseurs.')),
-      });
+    this.list.reset();
   }
 
   onSearch(event: Event): void {
     this.search.set((event.target as HTMLInputElement).value);
-    this.page.set(0);
-    this.load();
-  }
-
-  goToPage(newPage: number): void {
-    if (newPage < 0 || newPage >= this.totalPages()) return;
-    this.page.set(newPage);
-    this.load();
+    this.list.reset();
   }
 
   openCreate(): void {
     this.supplierInEdit.set(null);
+    this.errorMessage.set(null);
     this.form.reset({ nif: '', name: '', phone: '', email: '', address: '' });
     this.modalOpen.set(true);
   }
 
   openEdit(supplier: Supplier): void {
     this.supplierInEdit.set(supplier);
-    this.form.patchValue({
+    this.errorMessage.set(null);
+    this.form.reset({
       nif: supplier.nif,
       name: supplier.name,
       phone: supplier.phone ?? '',
@@ -134,11 +115,9 @@ export class SuppliersComponent implements OnInit {
     call.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {
         this.closeModal();
-        this.load();
+        this.list.reset();
       },
-      error: (err) => {
-        this.errorMessage.set(apiErrorMessage(err, "Erreur lors de l'enregistrement."));
-      },
+      error: (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('errors.save'))),
     });
   }
 
@@ -157,43 +136,45 @@ export class SuppliersComponent implements OnInit {
       .subscribe({
         next: () => {
           this.deleteInProgress.set(null);
-          this.load();
+          this.list.reset();
         },
         error: (err) => {
-          this.errorMessage.set(apiErrorMessage(err, 'Erreur lors de la suppression.'));
+          this.errorMessage.set(apiErrorMessage(err, this.i18n.t('errors.delete')));
           this.deleteInProgress.set(null);
         },
       });
   }
 
   onImportFile(event: Event): void {
-    const file = (event.target as HTMLInputElement).files?.[0];
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
     if (!file) return;
 
     this.importing.set(true);
     this.importReport.set(null);
     this.errorMessage.set(null);
 
-    this.supplierService.importExcel(file).subscribe({
-      next: (report) => {
-        this.importing.set(false);
-        (event.target as HTMLInputElement).value = '';
-        this.importReport.set(report);
-        this.load();
-      },
-      error: (err) => {
-        this.importing.set(false);
-        (event.target as HTMLInputElement).value = '';
-        this.errorMessage.set(apiErrorMessage(err, "Erreur lors de l'import."));
-      },
-    });
+    this.supplierService
+      .importExcel(file)
+      .pipe(
+        finalize(() => {
+          this.importing.set(false);
+          input.value = '';
+        }),
+      )
+      .subscribe({
+        next: (report) => {
+          this.importReport.set(report);
+          this.list.reset();
+        },
+        error: (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('errors.import'))),
+      });
   }
 
   downloadTemplate(): void {
     this.supplierService.exportTemplate().subscribe({
-      next: (blob) => downloadBlob(blob, 'modele_fournisseurs.xlsx'),
-      error: (err) =>
-        this.errorMessage.set(apiErrorMessage(err, 'Erreur lors du téléchargement du modèle.')),
+      next: (blob) => downloadBlob(blob, this.i18n.t('suppliers.templateFile')),
+      error: (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('errors.template'))),
     });
   }
 }

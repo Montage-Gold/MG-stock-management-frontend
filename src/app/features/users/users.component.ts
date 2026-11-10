@@ -1,26 +1,29 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { UserService } from '../../core/services/user.service';
 import { Role, User, UserRequest } from '../../core/models/auth.models';
-import { PagedListComponent } from '../../core/components/paged-list/paged-list';
+import { InfiniteListComponent } from '../../core/components/infinite-list/infinite-list';
 import { apiErrorMessage } from '../../core/http/api-error';
-import { PASSWORD_HINT, passwordPolicyValidator } from '../../core/validators/password';
+import { passwordPolicyValidator } from '../../core/validators/password';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { I18N_PIPES } from '../../core/i18n/i18n.pipes';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, PagedListComponent, ReactiveFormsModule],
+  imports: [InfiniteListComponent, ReactiveFormsModule, ...I18N_PIPES],
   selector: 'app-users',
   templateUrl: './users.component.html',
   styleUrl: './users.component.scss',
 })
 export class UsersComponent implements OnInit {
   private readonly userService = inject(UserService);
+  private readonly i18n = inject(I18nService);
   readonly auth = inject(AuthService);
   private readonly fb = new FormBuilder();
 
+  /** Liste complète (non paginée côté serveur), affichée dans la zone défilante commune. */
   readonly users = signal<User[]>([]);
   readonly loading = signal(false);
 
@@ -35,7 +38,6 @@ export class UsersComponent implements OnInit {
   readonly resetting = signal(false);
   readonly temporaryPassword = signal<string | null>(null);
   readonly copiedPassword = signal(false);
-  readonly passwordHint = PASSWORD_HINT;
 
   readonly form = this.fb.nonNullable.group({
     username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(50)]],
@@ -56,12 +58,13 @@ export class UsersComponent implements OnInit {
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (list) => this.users.set(list),
-        error: () => this.errorMessage.set('Impossible de charger les utilisateurs.'),
+        error: (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('users.loadError'))),
       });
   }
 
   openCreate(): void {
     this.userInEdit.set(null);
+    this.errorMessage.set(null);
     this.form.reset({ username: '', password: '', fullName: '', role: 'MANAGEMENT', active: true });
     this.applyPasswordValidators();
     this.modalOpen.set(true);
@@ -69,6 +72,7 @@ export class UsersComponent implements OnInit {
 
   openEdit(user: User): void {
     this.userInEdit.set(user);
+    this.errorMessage.set(null);
     this.form.reset({
       username: user.username,
       password: '',
@@ -113,7 +117,7 @@ export class UsersComponent implements OnInit {
 
     const call = this.userInEdit()
       ? this.userService.update(this.userInEdit()!.id, request)
-      : this.userService.create({ ...request, password: value.password! });
+      : this.userService.create({ ...request, password: value.password });
 
     this.saving.set(true);
     call.pipe(finalize(() => this.saving.set(false))).subscribe({
@@ -121,9 +125,7 @@ export class UsersComponent implements OnInit {
         this.closeModal();
         this.load();
       },
-      error: (err) => {
-        this.errorMessage.set(apiErrorMessage(err, "Erreur lors de l'enregistrement."));
-      },
+      error: (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('errors.save'))),
     });
   }
 
@@ -145,7 +147,7 @@ export class UsersComponent implements OnInit {
           this.load();
         },
         error: (err) => {
-          this.errorMessage.set(apiErrorMessage(err, 'Erreur lors de la suppression.'));
+          this.errorMessage.set(apiErrorMessage(err, this.i18n.t('errors.delete')));
           this.deleteInProgress.set(null);
         },
       });
@@ -154,8 +156,7 @@ export class UsersComponent implements OnInit {
   toggleActive(user: User): void {
     this.userService.toggleActive(user.id).subscribe({
       next: () => this.load(),
-      error: (err) =>
-        this.errorMessage.set(apiErrorMessage(err, 'Impossible de mettre à jour le compte.')),
+      error: (err) => this.errorMessage.set(apiErrorMessage(err, this.i18n.t('users.updateError'))),
     });
   }
 
@@ -179,7 +180,7 @@ export class UsersComponent implements OnInit {
           this.copiedPassword.set(false);
         },
         error: (err) => {
-          this.errorMessage.set(apiErrorMessage(err, 'Erreur lors de la réinitialisation.'));
+          this.errorMessage.set(apiErrorMessage(err, this.i18n.t('users.resetError')));
           this.resetTarget.set(null);
         },
       });

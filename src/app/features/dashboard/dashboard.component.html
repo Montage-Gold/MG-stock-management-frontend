@@ -1,8 +1,8 @@
 <div class="page">
   <header class="page-header">
     <div>
-      <h1>Tableau de bord</h1>
-      <p>Vue d'ensemble du stock</p>
+      <h1>{{ 'dashboard.title' | t }}</h1>
+      <p>{{ 'dashboard.subtitle' | t }}</p>
     </div>
   </header>
 
@@ -11,54 +11,46 @@
   }
 
   @if (loading()) {
-    <p class="loading">Chargement des statistiques...</p>
+    <p class="loading">{{ 'dashboard.loading' | t }}</p>
   } @else if (stats(); as s) {
     <section class="stats-grid">
       <div class="card stat-card">
         <span class="stat-icon primary">📦</span>
         <div>
-          <strong>{{ s.totalProducts }}</strong>
-          <small>Produits référencés</small>
-        </div>
-      </div>
-
-      <div class="card stat-card">
-        <span class="stat-icon quantity">🔢</span>
-        <div>
-          <strong>{{ s.totalQuantity }}</strong>
-          <small>Quantité totale en stock</small>
+          <strong>{{ s.totalProducts | num }}</strong>
+          <small>{{ 'dashboard.totalProducts' | t }}</small>
         </div>
       </div>
 
       <div class="card stat-card" [class.alert]="s.productsInAlert > 0">
         <span class="stat-icon warning">⚠️</span>
         <div>
-          <strong>{{ s.productsInAlert }}</strong>
-          <small>Produits en alerte</small>
+          <strong>{{ s.productsInAlert | num }}</strong>
+          <small>{{ 'dashboard.inAlert' | t }}</small>
         </div>
       </div>
 
       <div class="card stat-card">
         <span class="stat-icon value">💰</span>
         <div>
-          <strong>{{ formatAmount(s.stockValue) }}</strong>
-          <small>Valeur du stock (MRU, au PMP)</small>
+          <strong>{{ s.stockValue | num }}</strong>
+          <small>{{ 'dashboard.stockValue' | t }}</small>
         </div>
       </div>
 
       <div class="card stat-card">
         <span class="stat-icon in">⬇️</span>
         <div>
-          <strong>{{ s.monthlyEntries }}</strong>
-          <small>Entrées ce mois-ci</small>
+          <strong>{{ s.monthlyEntries | num }}</strong>
+          <small>{{ 'dashboard.monthlyEntries' | t }}</small>
         </div>
       </div>
 
       <div class="card stat-card">
         <span class="stat-icon out">⬆️</span>
         <div>
-          <strong>{{ s.monthlyExits }}</strong>
-          <small>Sorties ce mois-ci</small>
+          <strong>{{ s.monthlyExits | num }}</strong>
+          <small>{{ 'dashboard.monthlyExits' | t }}</small>
         </div>
       </div>
     </section>
@@ -66,22 +58,20 @@
 
   @if (!loading() && restockList().length > 0) {
     <section class="card alerts-section">
-      <h2>🚨 Produits à réapprovisionner</h2>
-      <p class="muted">
-        Triés par criticité : ruptures d'abord, puis stock le plus bas par rapport au seuil.
-      </p>
+      <h2>{{ 'dashboard.restockTitle' | t }}</h2>
+      <p class="muted">{{ 'dashboard.restockHint' | t }}</p>
       <div class="table-scroll">
         <table class="table">
           <thead>
             <tr>
-              <th>Référence</th>
-              <th>Nom</th>
-              <th>Catégorie</th>
-              <th>Stock actuel</th>
-              <th>Par lieu</th>
-              <th>Seuil minimum</th>
-              <th>À commander (min.)</th>
-              <th>Fournisseur habituel</th>
+              <th>{{ 'dashboard.colReference' | t }}</th>
+              <th>{{ 'dashboard.colName' | t }}</th>
+              <th>{{ 'dashboard.colCategory' | t }}</th>
+              <th>{{ 'dashboard.colStock' | t }}</th>
+              <th>{{ 'dashboard.colByLocation' | t }}</th>
+              <th>{{ 'dashboard.colThreshold' | t }}</th>
+              <th>{{ 'dashboard.colToOrder' | t }}</th>
+              <th>{{ 'dashboard.colSupplier' | t }}</th>
               <th></th>
             </tr>
           </thead>
@@ -96,24 +86,25 @@
                 </td>
                 <td>{{ item.category }}</td>
                 <td>
-                  <span class="badge badge-danger">{{ item.stockQuantity }}</span>
+                  <span class="badge badge-danger">{{ item.stockQuantity | num }}</span>
                 </td>
                 <td>
                   <div class="loc-chips">
                     @for (loc of item.stockByLocation; track loc.storageLocationId) {
                       <span class="loc-chip"
-                        >{{ loc.storageLocationName }} <strong>{{ loc.quantity }}</strong></span
+                        >{{ loc.storageLocationName }}
+                        <strong>{{ loc.quantity | num }}</strong></span
                       >
                     } @empty {
-                      <span class="muted">—</span>
+                      <span class="muted">{{ 'common.none' | t }}</span>
                     }
                   </div>
                 </td>
-                <td>{{ item.minThreshold }}</td>
-                <td>{{ item.missingQuantity }}</td>
-                <td>{{ item.usualSupplierName || '—' }}</td>
+                <td>{{ item.minThreshold | num }}</td>
+                <td>{{ item.missingQuantity | num }}</td>
+                <td>{{ item.usualSupplierName || ('common.none' | t) }}</td>
                 <td>
-                  <a routerLink="/movements" class="link">Approvisionner →</a>
+                  <a routerLink="/movements" class="link">{{ 'dashboard.restock' | t }}</a>
                 </td>
               </tr>
             }
