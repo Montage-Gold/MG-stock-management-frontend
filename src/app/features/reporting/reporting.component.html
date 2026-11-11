@@ -1,0 +1,345 @@
+<div class="page">
+  <div class="toolbar">
+    <div>
+      <h1>{{ 'reporting.title' | t }}</h1>
+      <p>{{ 'reporting.subtitle' | t }}</p>
+    </div>
+    <div class="toolbar-actions">
+      <button class="btn btn-primary" (click)="exportExcel()" [disabled]="exporting()">
+        {{ (exporting() ? 'common.exporting' : 'common.exportExcel') | t }}
+      </button>
+    </div>
+  </div>
+
+  <div class="card filters-bar">
+    <!-- Période -->
+    <div class="filter period">
+      <label>{{ 'reporting.period' | t }}</label>
+      <div class="chips">
+        @for (s of ['month', 'quarter', 'year']; track s) {
+          <button class="chip" [class.active]="shortcut() === s" (click)="applyShortcut($any(s))">
+            {{ 'reporting.shortcut.' + s | t }}
+          </button>
+        }
+      </div>
+    </div>
+    <div class="filter">
+      <label for="r-from">{{ 'reporting.from' | t }}</label>
+      <input
+        id="r-from"
+        type="date"
+        [value]="filters().from ?? ''"
+        (change)="setDate('from', $event)"
+      />
+    </div>
+    <div class="filter">
+      <label for="r-to">{{ 'reporting.to' | t }}</label>
+      <input id="r-to" type="date" [value]="filters().to ?? ''" (change)="setDate('to', $event)" />
+    </div>
+
+    <!-- Permits (sélection multiple) -->
+    <div class="filter">
+      <label>{{ 'reporting.permits' | t }}</label>
+      <details class="multi">
+        <summary>
+          @if (selectedPermitCodes().length === 0) {
+            {{ 'common.all' | t }}
+          } @else {
+            {{ selectedPermitCodes().join(', ') }}
+          }
+        </summary>
+        <div class="multi-panel">
+          <input
+            type="search"
+            [placeholder]="'reporting.permitSearch' | t"
+            [value]="permitSearch()"
+            (input)="onPermitSearch($event)"
+          />
+          <ul>
+            @for (permit of filteredPermits(); track permit.id) {
+              <li>
+                <label>
+                  <input
+                    type="checkbox"
+                    [checked]="isPermitSelected(permit.id)"
+                    (change)="togglePermit(permit.id)"
+                  />
+                  <code>{{ permit.code }}</code>
+                  @if (permit.label) {
+                    <span class="muted">{{ permit.label }}</span>
+                  }
+                </label>
+              </li>
+            } @empty {
+              <li class="muted">{{ 'reporting.noPermit' | t }}</li>
+            }
+          </ul>
+          @if (selectedPermitCodes().length > 0) {
+            <button class="btn btn-secondary btn-sm" type="button" (click)="clearPermits()">
+              {{ 'reporting.clearPermits' | t }}
+            </button>
+          }
+        </div>
+      </details>
+    </div>
+
+    <!-- Filtres complémentaires -->
+    <div class="filter">
+      <label for="r-product">{{ 'reporting.product' | t }}</label>
+      <select id="r-product" (change)="setFilter('productId', $event)">
+        <option value="" [selected]="!filters().productId">{{ 'common.all' | t }}</option>
+        @for (product of products(); track product.id) {
+          <option [value]="product.id" [selected]="filters().productId === product.id">
+            {{ product.reference }} — {{ product.name }}
+          </option>
+        }
+      </select>
+    </div>
+    <div class="filter">
+      <label for="r-category">{{ 'reporting.category' | t }}</label>
+      <select id="r-category" (change)="setFilter('categoryId', $event)">
+        <option value="" [selected]="!filters().categoryId">{{ 'common.allFeminine' | t }}</option>
+        @for (category of categories(); track category.id) {
+          <option [value]="category.id" [selected]="filters().categoryId === category.id">
+            {{ category.code }} — {{ category.name }}
+          </option>
+        }
+      </select>
+    </div>
+    <div class="filter">
+      <label for="r-location">{{ 'reporting.location' | t }}</label>
+      <select id="r-location" (change)="setFilter('storageLocationId', $event)">
+        <option value="" [selected]="!filters().storageLocationId">{{ 'common.all' | t }}</option>
+        @for (location of locations(); track location.id) {
+          <option [value]="location.id" [selected]="filters().storageLocationId === location.id">
+            {{ location.name }}
+          </option>
+        }
+      </select>
+    </div>
+    <div class="filter">
+      <label>{{ 'reporting.type' | t }}</label>
+      <div class="chips">
+        <button class="chip" [class.active]="!filters().type" (click)="setType(null)">
+          {{ 'common.all' | t }}
+        </button>
+        <button class="chip" [class.active]="filters().type === 'IN'" (click)="setType('IN')">
+          {{ 'movements.entries' | t }}
+        </button>
+        <button class="chip" [class.active]="filters().type === 'OUT'" (click)="setType('OUT')">
+          {{ 'movements.exits' | t }}
+        </button>
+      </div>
+    </div>
+    <button class="btn btn-secondary btn-sm" (click)="resetFilters()">
+      {{ 'common.reset' | t }}
+    </button>
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div class="alert-error">{{ message }}</div>
+  }
+
+  <!-- Totaux -->
+  <section class="totals">
+    @if (summary(); as s) {
+      <div class="card total in">
+        <small>{{ 'reporting.entries' | t }}</small>
+        <strong>{{ s.totals.inQuantity | num }}</strong>
+        <span>{{ 'common.mru' | t: { value: (s.totals.inValue | num) } }}</span>
+      </div>
+      <div class="card total out">
+        <small>{{ 'reporting.exits' | t }}</small>
+        <strong>{{ s.totals.outQuantity | num }}</strong>
+        <span>{{ 'common.mru' | t: { value: (s.totals.outValue | num) } }}</span>
+      </div>
+      <div class="card total net">
+        <small>{{ 'reporting.net' | t }}</small>
+        <strong>{{ s.totals.netQuantity | num }}</strong>
+        <span>{{ 'common.mru' | t: { value: (s.totals.netValue | num) } }}</span>
+      </div>
+      <div class="card total count">
+        <small>{{ 'reporting.movementCount' | t }}</small>
+        <strong>{{ s.totals.movementCount | num }}</strong>
+        <span class="muted">{{ 'reporting.netHint' | t }}</span>
+      </div>
+    } @else if (summaryLoading()) {
+      <p class="muted">{{ 'common.loading' | t }}</p>
+    }
+  </section>
+
+  <!-- Onglets : détail et synthèses -->
+  <div class="tabs" role="tablist">
+    <button role="tab" [class.active]="tab() === 'movements'" (click)="tab.set('movements')">
+      {{ 'reporting.tabMovements' | t }}
+    </button>
+    <button role="tab" [class.active]="tab() === 'byProduct'" (click)="tab.set('byProduct')">
+      {{ 'reporting.tabByProduct' | t }}
+      @if (summary(); as s) {
+        <span class="count">{{ s.byProduct.length | num }}</span>
+      }
+    </button>
+    <button role="tab" [class.active]="tab() === 'byPermit'" (click)="tab.set('byPermit')">
+      {{ 'reporting.tabByPermit' | t }}
+      @if (summary(); as s) {
+        <span class="count">{{ s.byPermit.length | num }}</span>
+      }
+    </button>
+    <span class="tab-note muted">{{ 'reporting.poLater' | t }}</span>
+  </div>
+
+  <div class="card table-card">
+    @switch (tab()) {
+      @case ('movements') {
+        <app-infinite-list
+          [loading]="list.loading()"
+          [empty]="list.items().length === 0"
+          [emptyMessage]="'reporting.empty' | t"
+          [hasMore]="list.hasMore()"
+          [total]="list.total()"
+          (loadMore)="list.loadMore()"
+        >
+          <table class="table">
+            <thead>
+              <tr>
+                <th>{{ 'movements.colDate' | t }}</th>
+                <th>{{ 'movements.colProduct' | t }}</th>
+                <th>{{ 'movements.colType' | t }}</th>
+                <th class="num">{{ 'movements.colQuantity' | t }}</th>
+                <th>{{ 'movements.colLocation' | t }}</th>
+                <th>{{ 'movements.colPermit' | t }}</th>
+                <th class="num">{{ 'movements.colUnitPrice' | t }}</th>
+                <th class="num">{{ 'reporting.colValue' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of list.items(); track m.id) {
+                <tr>
+                  <td>{{ m.movementDate | dt }}</td>
+                  <td>
+                    <code>{{ m.productReference }}</code> {{ m.productName }}
+                  </td>
+                  <td>
+                    @if (m.type === 'IN') {
+                      <span class="badge badge-success">{{ 'movements.entry' | t }}</span>
+                    } @else {
+                      <span class="badge badge-danger">{{ 'movements.exit' | t }}</span>
+                    }
+                    @if (m.reversesId) {
+                      <br /><small class="muted">{{
+                        'movements.correctionOf' | t: { id: m.reversesId }
+                      }}</small>
+                    }
+                  </td>
+                  <td class="num">{{ m.quantity | num }}</td>
+                  <td>{{ m.storageLocationName }}</td>
+                  <td>
+                    @if (m.permitCode) {
+                      <code>{{ m.permitCode }}</code>
+                    } @else {
+                      {{ 'common.none' | t }}
+                    }
+                  </td>
+                  <td class="num">{{ m.unitPrice | num: '1.0-2' }}</td>
+                  <td class="num">{{ m.totalValue | num }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </app-infinite-list>
+      }
+      @case ('byProduct') {
+        <ng-container
+          *ngTemplateOutlet="
+            summaryTable;
+            context: {
+              lines: summary()?.byProduct ?? [],
+              keyLabel: 'reporting.colReference',
+              labelLabel: 'reporting.colProduct',
+              detailLabel: 'reporting.colCategory',
+              link: true,
+            }
+          "
+        />
+      }
+      @case ('byPermit') {
+        <ng-container
+          *ngTemplateOutlet="
+            summaryTable;
+            context: {
+              lines: summary()?.byPermit ?? [],
+              keyLabel: 'reporting.colPermit',
+              labelLabel: 'reporting.colLabel',
+              detailLabel: null,
+              link: false,
+            }
+          "
+        />
+      }
+    }
+  </div>
+</div>
+
+<ng-template
+  #summaryTable
+  let-lines="lines"
+  let-keyLabel="keyLabel"
+  let-labelLabel="labelLabel"
+  let-detailLabel="detailLabel"
+  let-link="link"
+>
+  @if (lines.length === 0) {
+    <p class="empty-state">{{ 'reporting.empty' | t }}</p>
+  } @else {
+    <div class="infinite-like">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>{{ keyLabel | t }}</th>
+            <th>{{ labelLabel | t }}</th>
+            @if (detailLabel) {
+              <th>{{ detailLabel | t }}</th>
+            }
+            <th class="num">{{ 'reporting.colMovements' | t }}</th>
+            <th class="num">{{ 'reporting.colInQuantity' | t }}</th>
+            <th class="num">{{ 'reporting.colInValue' | t }}</th>
+            <th class="num">{{ 'reporting.colOutQuantity' | t }}</th>
+            <th class="num">{{ 'reporting.colOutValue' | t }}</th>
+            <th class="num">{{ 'reporting.colNetQuantity' | t }}</th>
+            <th class="num">{{ 'reporting.colNetValue' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of lines; track line.id) {
+            <tr>
+              <td>
+                @if (link) {
+                  <a class="link" [routerLink]="['/products', line.id]"
+                    ><code>{{ line.key }}</code></a
+                  >
+                } @else {
+                  <code>{{ line.key }}</code>
+                }
+              </td>
+              <td>{{ line.label || ('common.none' | t) }}</td>
+              @if (detailLabel) {
+                <td>{{ line.detail || ('common.none' | t) }}</td>
+              }
+              <td class="num">{{ line.movementCount | num }}</td>
+              <td class="num">{{ line.inQuantity | num }}</td>
+              <td class="num">{{ line.inValue | num }}</td>
+              <td class="num">{{ line.outQuantity | num }}</td>
+              <td class="num">{{ line.outValue | num }}</td>
+              <td class="num">
+                <strong>{{ line.netQuantity | num }}</strong>
+              </td>
+              <td class="num">
+                <strong>{{ line.netValue | num }}</strong>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</ng-template>
