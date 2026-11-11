@@ -83,6 +83,50 @@
       </details>
     </div>
 
+    <!-- PO (sélection multiple) -->
+    <div class="filter">
+      <label>{{ 'reporting.purchaseOrders' | t }}</label>
+      <details class="multi">
+        <summary>
+          @if (selectedPoNumbers().length === 0) {
+            {{ 'common.all' | t }}
+          } @else {
+            {{ selectedPoNumbers().join(', ') }}
+          }
+        </summary>
+        <div class="multi-panel">
+          <input
+            type="search"
+            [placeholder]="'reporting.poSearch' | t"
+            [value]="poSearch()"
+            (input)="onPoSearch($event)"
+          />
+          <ul>
+            @for (po of filteredPurchaseOrders(); track po.id) {
+              <li>
+                <label>
+                  <input
+                    type="checkbox"
+                    [checked]="isPurchaseOrderSelected(po.id)"
+                    (change)="togglePurchaseOrder(po.id)"
+                  />
+                  <code>{{ po.number }}</code>
+                  <span class="muted">{{ po.supplierName }}</span>
+                </label>
+              </li>
+            } @empty {
+              <li class="muted">{{ 'reporting.noPo' | t }}</li>
+            }
+          </ul>
+          @if (selectedPoNumbers().length > 0) {
+            <button class="btn btn-secondary btn-sm" type="button" (click)="clearPurchaseOrders()">
+              {{ 'reporting.clearPermits' | t }}
+            </button>
+          }
+        </div>
+      </details>
+    </div>
+
     <!-- Filtres complémentaires -->
     <div class="filter">
       <label for="r-product">{{ 'reporting.product' | t }}</label>
@@ -185,7 +229,16 @@
         <span class="count">{{ s.byPermit.length | num }}</span>
       }
     </button>
-    <span class="tab-note muted">{{ 'reporting.poLater' | t }}</span>
+    <button
+      role="tab"
+      [class.active]="tab() === 'byPurchaseOrder'"
+      (click)="tab.set('byPurchaseOrder')"
+    >
+      {{ 'reporting.tabByPurchaseOrder' | t }}
+      @if (summary(); as s) {
+        <span class="count">{{ s.byPurchaseOrder.length | num }}</span>
+      }
+    </button>
   </div>
 
   <div class="card table-card">
@@ -208,6 +261,7 @@
                 <th class="num">{{ 'movements.colQuantity' | t }}</th>
                 <th>{{ 'movements.colLocation' | t }}</th>
                 <th>{{ 'movements.colPermit' | t }}</th>
+                <th>{{ 'reporting.colPurchaseOrder' | t }}</th>
                 <th class="num">{{ 'movements.colUnitPrice' | t }}</th>
                 <th class="num">{{ 'reporting.colValue' | t }}</th>
               </tr>
@@ -240,6 +294,15 @@
                       {{ 'common.none' | t }}
                     }
                   </td>
+                  <td>
+                    @if (m.purchaseOrderNumber) {
+                      <a class="link" [routerLink]="['/purchase-orders', m.purchaseOrderId]"
+                        ><code>{{ m.purchaseOrderNumber }}</code></a
+                      >
+                    } @else {
+                      {{ 'common.none' | t }}
+                    }
+                  </td>
                   <td class="num">{{ m.unitPrice | num: '1.0-2' }}</td>
                   <td class="num">{{ m.totalValue | num }}</td>
                 </tr>
@@ -257,7 +320,7 @@
               keyLabel: 'reporting.colReference',
               labelLabel: 'reporting.colProduct',
               detailLabel: 'reporting.colCategory',
-              link: true,
+              link: '/products',
             }
           "
         />
@@ -271,7 +334,21 @@
               keyLabel: 'reporting.colPermit',
               labelLabel: 'reporting.colLabel',
               detailLabel: null,
-              link: false,
+              link: null,
+            }
+          "
+        />
+      }
+      @case ('byPurchaseOrder') {
+        <ng-container
+          *ngTemplateOutlet="
+            summaryTable;
+            context: {
+              lines: summary()?.byPurchaseOrder ?? [],
+              keyLabel: 'reporting.colPurchaseOrder',
+              labelLabel: 'reporting.colSupplier',
+              detailLabel: null,
+              link: '/purchase-orders',
             }
           "
         />
@@ -314,7 +391,7 @@
             <tr>
               <td>
                 @if (link) {
-                  <a class="link" [routerLink]="['/products', line.id]"
+                  <a class="link" [routerLink]="[link, line.id]"
                     ><code>{{ line.key }}</code></a
                   >
                 } @else {

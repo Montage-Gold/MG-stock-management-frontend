@@ -24,6 +24,9 @@ import {
 import { ProductLite } from '../../core/models/product.models';
 import { SupplierLite } from '../../core/models/supplier.models';
 import { Permit, StorageLocation } from '../../core/models/reference-data.models';
+import { PurchaseOrderLite } from '../../core/models/po.models';
+import { PurchaseOrderService } from '../../core/services/purchase-order.service';
+import { RouterLink } from '@angular/router';
 import { InfiniteListComponent } from '../../core/components/infinite-list/infinite-list';
 import { PagedLoader } from '../../core/components/infinite-list/paged-loader';
 import { apiErrorMessage } from '../../core/http/api-error';
@@ -33,7 +36,7 @@ import { I18N_PIPES } from '../../core/i18n/i18n.pipes';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InfiniteListComponent, ReactiveFormsModule, ...I18N_PIPES],
+  imports: [InfiniteListComponent, ReactiveFormsModule, RouterLink, ...I18N_PIPES],
   selector: 'app-movements',
   templateUrl: './movements.component.html',
   styleUrl: './movements.component.scss',
@@ -43,6 +46,7 @@ export class MovementsComponent implements OnInit {
   private readonly productService = inject(ProductService);
   private readonly supplierService = inject(SupplierService);
   private readonly referenceData = inject(ReferenceDataService);
+  private readonly purchaseOrderService = inject(PurchaseOrderService);
   private readonly i18n = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = new FormBuilder();
@@ -52,6 +56,7 @@ export class MovementsComponent implements OnInit {
   readonly locations = signal<StorageLocation[]>([]);
   readonly permits = signal<Permit[]>([]);
   readonly authors = signal<MovementAuthor[]>([]);
+  readonly purchaseOrders = signal<PurchaseOrderLite[]>([]);
 
   readonly activeLocations = computed(() => this.locations().filter((l) => l.active));
   readonly activePermits = computed(() => this.permits().filter((p) => p.active));
@@ -123,6 +128,7 @@ export class MovementsComponent implements OnInit {
     this.referenceData.locations().subscribe((list) => this.locations.set(list));
     this.referenceData.permitList(false).subscribe((list) => this.permits.set(list));
     this.movementService.authors().subscribe((list) => this.authors.set(list));
+    this.purchaseOrderService.lite().subscribe((list) => this.purchaseOrders.set(list));
 
     this.query$
       .pipe(
@@ -148,7 +154,13 @@ export class MovementsComponent implements OnInit {
   /** Met à jour un critère de filtre (valeur vide = pas de filtre) et recharge. */
   setFilter(key: keyof MovementFilters, event: Event): void {
     const raw = (event.target as HTMLInputElement | HTMLSelectElement).value;
-    const numeric = ['productId', 'storageLocationId', 'permitId', 'userId'].includes(key);
+    const numeric = [
+      'productId',
+      'storageLocationId',
+      'permitId',
+      'purchaseOrderId',
+      'userId',
+    ].includes(key);
     this.filters.update((f) => ({ ...f, [key]: raw === '' ? null : numeric ? Number(raw) : raw }));
     this.list.reset();
   }

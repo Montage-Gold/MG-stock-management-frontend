@@ -43,6 +43,7 @@ export function params(filters: ReportFilters) {
     from: filters.from,
     to: filters.to,
     permitId: filters.permitIds ?? [],
+    purchaseOrderId: filters.purchaseOrderIds ?? [],
     productId: filters.productId,
     categoryId: filters.categoryId,
     storageLocationId: filters.storageLocationId,

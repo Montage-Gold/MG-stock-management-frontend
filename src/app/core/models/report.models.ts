@@ -6,6 +6,7 @@ export interface ReportFilters {
   from?: string | null;
   to?: string | null;
   permitIds?: number[];
+  purchaseOrderIds?: number[];
   productId?: number | null;
   categoryId?: number | null;
   storageLocationId?: number | null;
@@ -24,7 +25,8 @@ export interface ReportTotals {
 
 /**
  * Ligne de synthèse : par produit (key = référence, label = nom, detail = catégorie)
- * ou par permit (key = code, label = libellé). Les identifiants ne sont pas traduits.
+ * par permit (key = code, label = libellé) ou par PO (key = numéro, label = fournisseur).
+ * Les identifiants ne sont pas traduits.
  */
 export interface ReportLine {
   id: number;
@@ -44,4 +46,5 @@ export interface ReportSummary {
   totals: ReportTotals;
   byProduct: ReportLine[];
   byPermit: ReportLine[];
+  byPurchaseOrder: ReportLine[];
 }

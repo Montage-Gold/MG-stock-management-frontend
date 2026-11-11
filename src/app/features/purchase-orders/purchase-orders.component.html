@@ -1,0 +1,150 @@
+<div class="page">
+  <div class="toolbar">
+    <div>
+      <h1>{{ 'po.title' | t }}</h1>
+      <p>{{ 'po.count' | t: { count: (list.total() | num) } }}</p>
+    </div>
+    <div class="toolbar-actions">
+      <a class="btn btn-primary" routerLink="/purchase-orders/new">{{ 'po.new' | t }}</a>
+    </div>
+  </div>
+
+  <div class="card filters-bar">
+    <div class="filter">
+      <label for="po-search">{{ 'po.search' | t }}</label>
+      <input
+        id="po-search"
+        type="search"
+        [placeholder]="'po.searchPlaceholder' | t"
+        [value]="filters().search ?? ''"
+        (input)="setFilter('search', $event)"
+      />
+    </div>
+    <div class="filter">
+      <label for="po-status">{{ 'po.status' | t }}</label>
+      <select id="po-status" (change)="setFilter('status', $event)">
+        <option value="" [selected]="!filters().status">{{ 'common.all' | t }}</option>
+        @for (s of statuses; track s) {
+          <option [value]="s" [selected]="filters().status === s">
+            {{ 'po.statuses.' + s | t }}
+          </option>
+        }
+      </select>
+    </div>
+    <div class="filter">
+      <label for="po-supplier">{{ 'po.supplier' | t }}</label>
+      <select id="po-supplier" (change)="setFilter('supplierId', $event)">
+        <option value="" [selected]="!filters().supplierId">{{ 'common.all' | t }}</option>
+        @for (s of suppliers(); track s.id) {
+          <option [value]="s.id" [selected]="filters().supplierId === s.id">{{ s.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="filter">
+      <label for="po-permit">{{ 'po.permit' | t }}</label>
+      <select id="po-permit" (change)="setFilter('permitId', $event)">
+        <option value="" [selected]="!filters().permitId">{{ 'common.all' | t }}</option>
+        @for (p of permits(); track p.id) {
+          <option [value]="p.id" [selected]="filters().permitId === p.id">{{ p.code }}</option>
+        }
+      </select>
+    </div>
+    <div class="filter">
+      <label for="po-from">{{ 'po.from' | t }}</label>
+      <input
+        id="po-from"
+        type="date"
+        [value]="filters().from ?? ''"
+        (change)="setFilter('from', $event)"
+      />
+    </div>
+    <div class="filter">
+      <label for="po-to">{{ 'po.to' | t }}</label>
+      <input
+        id="po-to"
+        type="date"
+        [value]="filters().to ?? ''"
+        (change)="setFilter('to', $event)"
+      />
+    </div>
+    <button class="btn btn-secondary btn-sm" (click)="resetFilters()">
+      {{ 'common.reset' | t }}
+    </button>
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div class="alert-error">{{ message }}</div>
+  }
+
+  <div class="card table-card">
+    <app-infinite-list
+      [loading]="list.loading()"
+      [empty]="list.items().length === 0"
+      [emptyMessage]="'po.empty' | t"
+      [hasMore]="list.hasMore()"
+      [total]="list.total()"
+      (loadMore)="list.loadMore()"
+    >
+      <table class="table">
+        <thead>
+          <tr>
+            <th>{{ 'po.colNumber' | t }}</th>
+            <th>{{ 'po.supplier' | t }}</th>
+            <th>{{ 'po.permit' | t }}</th>
+            <th>{{ 'po.deliveryLocation' | t }}</th>
+            <th>{{ 'po.orderDate' | t }}</th>
+            <th>{{ 'po.expectedDate' | t }}</th>
+            <th>{{ 'po.status' | t }}</th>
+            <th class="num">{{ 'po.totalAmount' | t }}</th>
+            <th>{{ 'po.colReceived' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (po of list.items(); track po.id) {
+            <tr class="clickable" (click)="open(po)">
+              <td>
+                <a
+                  class="link"
+                  [routerLink]="['/purchase-orders', po.id]"
+                  (click)="$event.stopPropagation()"
+                  ><code>{{ po.number }}</code></a
+                >
+              </td>
+              <td>{{ po.supplierName }}</td>
+              <td>
+                @if (po.permitCode) {
+                  <code>{{ po.permitCode }}</code>
+                } @else {
+                  {{ 'common.none' | t }}
+                }
+              </td>
+              <td>{{ po.deliveryLocationName }}</td>
+              <td>{{ po.orderDate | dt: 'date' }}</td>
+              <td>{{ (po.expectedDate | dt: 'date') || ('common.none' | t) }}</td>
+              <td>
+                <span class="badge {{ statusClass(po.status) }}">{{
+                  'po.statuses.' + po.status | t
+                }}</span>
+              </td>
+              <td class="num">{{ 'common.mru' | t: { value: (po.totalAmount | num) } }}</td>
+              <td>
+                <div
+                  class="progress"
+                  [title]="(po.receivedQuantity | num) + ' / ' + (po.orderedQuantity | num)"
+                >
+                  <div
+                    class="bar"
+                    [style.width.%]="percent(po.orderedQuantity, po.receivedQuantity)"
+                  ></div>
+                </div>
+                <small class="muted"
+                  >{{ po.receivedQuantity | num }} / {{ po.orderedQuantity | num }}</small
+                >
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </app-infinite-list>
+  </div>
+</div>

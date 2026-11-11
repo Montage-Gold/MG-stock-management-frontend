@@ -56,6 +56,22 @@ export const routes: Routes = [
         title: 'titles.movements',
       },
       {
+        path: 'purchase-orders',
+        loadComponent: () =>
+          import('./features/purchase-orders/purchase-orders.component').then(
+            (m) => m.PurchaseOrdersComponent,
+          ),
+        title: 'titles.purchaseOrders',
+      },
+      {
+        path: 'purchase-orders/:id',
+        loadComponent: () =>
+          import('./features/purchase-orders/purchase-order-detail.component').then(
+            (m) => m.PurchaseOrderDetailComponent,
+          ),
+        title: 'titles.purchaseOrders',
+      },
+      {
         path: 'suppliers',
         loadComponent: () =>
           import('./features/suppliers/suppliers.component').then((m) => m.SuppliersComponent),

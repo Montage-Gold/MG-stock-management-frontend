@@ -13,6 +13,8 @@ export interface StockMovement {
   permitId?: number;
   permitCode?: string;
   permitLabel?: string;
+  purchaseOrderId?: number;
+  purchaseOrderNumber?: string;
   reason?: string;
   externalReference?: string;
   supplierId?: number;
@@ -48,6 +50,8 @@ export interface MovementFilters {
   type?: MovementType | null;
   storageLocationId?: number | null;
   permitId?: number | null;
+  /** Entrées issues des réceptions d'un PO. */
+  purchaseOrderId?: number | null;
   userId?: number | null;
   /** Dates ISO (yyyy-MM-dd), bornes incluses. */
   from?: string | null;

@@ -1,0 +1,40 @@
+.table-card {
+  padding: 6px 16px 16px;
+}
+
+.alert-error {
+  background: var(--danger-bg);
+  color: var(--danger);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.clickable {
+  cursor: pointer;
+
+  &:hover td {
+    background: var(--gray-50);
+  }
+}
+
+/* Écart commandé / reçu */
+.progress {
+  width: 110px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--gray-200);
+  overflow: hidden;
+  margin-bottom: 3px;
+
+  .bar {
+    height: 100%;
+    background: var(--success);
+  }
+}

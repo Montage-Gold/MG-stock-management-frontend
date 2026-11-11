@@ -1,0 +1,566 @@
+<div class="page">
+  <a routerLink="/purchase-orders" class="back-link">{{ 'po.back' | t }}</a>
+
+  @if (loading()) {
+    <p class="muted">{{ 'common.loading' | t }}</p>
+  } @else {
+    <div class="toolbar">
+      <div>
+        <h1>
+          @if (po(); as p) {
+            <code class="number">{{ p.number }}</code>
+            <span class="badge {{ statusClass(p.status) }}">{{
+              'po.statuses.' + p.status | t
+            }}</span>
+          } @else {
+            {{ 'po.createTitle' | t }}
+          }
+        </h1>
+        @if (po(); as p) {
+          <p>
+            {{ 'po.createdBy' | t: { name: p.createdBy, date: (p.createdDate | dt) } }}
+            @if (p.approvedBy) {
+              · {{ 'po.approvedByLabel' | t: { name: p.approvedBy } }}
+            }
+            @if (p.sentDate) {
+              · {{ 'po.sentOn' | t: { date: (p.sentDate | dt) } }}
+            }
+          </p>
+        }
+      </div>
+
+      <div class="toolbar-actions">
+        @if (editable()) {
+          <button class="btn btn-primary" (click)="save()" [disabled]="busy()">
+            {{ (busy() ? 'common.saving' : 'common.save') | t }}
+          </button>
+        }
+        @if (canSubmit()) {
+          <button
+            class="btn btn-success"
+            (click)="submit()"
+            [disabled]="busy() || dirty()"
+            [title]="dirty() ? ('po.saveFirst' | t) : ''"
+          >
+            {{ 'po.actions.submit' | t }}
+          </button>
+        }
+        @if (canApprove()) {
+          <button class="btn btn-success" (click)="approve()" [disabled]="busy()">
+            {{ 'po.actions.approve' | t }}
+          </button>
+          <button class="btn btn-danger" (click)="openReason('reject')" [disabled]="busy()">
+            {{ 'po.actions.reject' | t }}
+          </button>
+        }
+        @if (canExport()) {
+          <button class="btn btn-outline-primary" (click)="exportExcel()" [disabled]="busy()">
+            {{ 'po.actions.export' | t }}
+          </button>
+        }
+        @if (canSend()) {
+          <button class="btn btn-primary" (click)="send()" [disabled]="busy()">
+            {{ 'po.actions.send' | t }}
+          </button>
+        }
+        @if (canReceive()) {
+          <button class="btn btn-success" (click)="openReception()" [disabled]="busy()">
+            {{ 'po.actions.receive' | t }}
+          </button>
+        }
+        @if (canClose()) {
+          <button class="btn btn-secondary" (click)="openReason('close')" [disabled]="busy()">
+            {{ 'po.actions.close' | t }}
+          </button>
+        }
+        @if (canCancel()) {
+          <button class="btn btn-secondary" (click)="openReason('cancel')" [disabled]="busy()">
+            {{ 'po.actions.cancel' | t }}
+          </button>
+        }
+        @if (canDelete()) {
+          <button class="btn btn-danger" (click)="confirmDelete.set(true)" [disabled]="busy()">
+            {{ 'common.delete' | t }}
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (errorMessage(); as message) {
+      <div class="alert-error">{{ message }}</div>
+    }
+    @if (po()?.statusReason; as motive) {
+      <div class="reason-banner">
+        <strong>{{ 'po.lastReason' | t }}</strong> {{ motive }}
+      </div>
+    }
+    @if (po()?.status === 'SUBMITTED' && !auth.isAdmin()) {
+      <div class="info-banner">{{ 'po.awaitingApproval' | t }}</div>
+    }
+
+    <!-- En-tête -->
+    <section class="card section">
+      <h2>{{ 'po.header' | t }}</h2>
+      @if (editable()) {
+        <form [formGroup]="form" class="header-form">
+          <div class="form-group">
+            <label for="po-supplier">{{ 'po.supplierLabel' | t }}</label>
+            <select id="po-supplier" formControlName="supplierId">
+              <option [ngValue]="null">{{ 'movements.chooseSupplier' | t }}</option>
+              @for (s of suppliers(); track s.id) {
+                <option [ngValue]="s.id">{{ s.nif }} — {{ s.name }}</option>
+              }
+            </select>
+            @if (form.controls.supplierId.touched && form.controls.supplierId.invalid) {
+              <span class="error">{{ 'movements.supplierRequired' | t }}</span>
+            }
+          </div>
+          <div class="form-group">
+            <label for="po-permit">{{ 'po.permitLabel' | t }}</label>
+            <select id="po-permit" formControlName="permitId">
+              <option [ngValue]="null">{{ 'common.none' | t }}</option>
+              @for (p of activePermits(); track p.id) {
+                <option [ngValue]="p.id">{{ p.code }}{{ p.label ? ' — ' + p.label : '' }}</option>
+              }
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="po-location">{{ 'po.deliveryLocationLabel' | t }}</label>
+            <select id="po-location" formControlName="deliveryLocationId">
+              <option [ngValue]="null">{{ 'movements.chooseLocation' | t }}</option>
+              @for (l of activeLocations(); track l.id) {
+                <option [ngValue]="l.id">{{ l.name }}</option>
+              }
+            </select>
+            @if (
+              form.controls.deliveryLocationId.touched && form.controls.deliveryLocationId.invalid
+            ) {
+              <span class="error">{{ 'movements.locationRequired' | t }}</span>
+            }
+          </div>
+          <div class="form-group">
+            <label for="po-order-date">{{ 'po.orderDateLabel' | t }}</label>
+            <input id="po-order-date" type="date" formControlName="orderDate" />
+          </div>
+          <div class="form-group">
+            <label for="po-expected-date">{{ 'po.expectedDate' | t }}</label>
+            <input id="po-expected-date" type="date" formControlName="expectedDate" />
+          </div>
+          <div class="form-group wide">
+            <label for="po-comment">{{ 'po.comment' | t }}</label>
+            <input id="po-comment" type="text" formControlName="comment" maxlength="255" />
+          </div>
+        </form>
+      } @else if (po(); as p) {
+        <div class="info-grid">
+          <div>
+            <span class="label">{{ 'po.supplier' | t }}</span
+            ><strong>{{ p.supplierName }}</strong>
+            @if (p.supplierNif) {
+              <small class="muted">NIF {{ p.supplierNif }}</small>
+            }
+          </div>
+          <div>
+            <span class="label">{{ 'po.permit' | t }}</span>
+            @if (p.permitCode) {
+              <code>{{ p.permitCode }}</code>
+            } @else {
+              {{ 'common.none' | t }}
+            }
+          </div>
+          <div>
+            <span class="label">{{ 'po.deliveryLocation' | t }}</span
+            ><strong>{{ p.deliveryLocationName }}</strong>
+          </div>
+          <div>
+            <span class="label">{{ 'po.orderDate' | t }}</span
+            >{{ p.orderDate | dt: 'date' }}
+          </div>
+          <div>
+            <span class="label">{{ 'po.expectedDate' | t }}</span
+            >{{ (p.expectedDate | dt: 'date') || ('common.none' | t) }}
+          </div>
+          <div>
+            <span class="label">{{ 'po.comment' | t }}</span
+            >{{ p.comment || ('common.none' | t) }}
+          </div>
+        </div>
+      }
+    </section>
+
+    <!-- Lignes -->
+    <section class="card section">
+      <div class="section-head">
+        <h2>{{ 'po.lines' | t }}</h2>
+        @if (po(); as p) {
+          @if (!editable()) {
+            <div class="progress-block">
+              <div class="progress">
+                <div
+                  class="bar"
+                  [style.width.%]="percent(p.orderedQuantity, p.receivedQuantity)"
+                ></div>
+              </div>
+              <small class="muted">{{
+                'po.receivedOf'
+                  | t: { received: (p.receivedQuantity | num), ordered: (p.orderedQuantity | num) }
+              }}</small>
+            </div>
+          }
+        }
+      </div>
+
+      @if (editable()) {
+        <div class="autocomplete add-product">
+          <input
+            type="search"
+            autocomplete="off"
+            [formControl]="productQuery"
+            (input)="onProductQuery()"
+            [placeholder]="'po.addProduct' | t"
+          />
+          @if (suggestions().length > 0) {
+            <ul class="suggestions" role="listbox">
+              @for (product of suggestions(); track product.id) {
+                <li
+                  class="suggestion"
+                  role="option"
+                  aria-selected="false"
+                  (mousedown)="$event.preventDefault(); addProduct(product)"
+                >
+                  <code>{{ product.reference }}</code
+                  >&nbsp;<strong>{{ product.name }}</strong>
+                  <small>{{ product.category }}</small>
+                </li>
+              }
+            </ul>
+          } @else if (searching()) {
+            <small class="help">{{ 'movements.searching' | t }}</small>
+          }
+        </div>
+        @if (linesError()) {
+          <div class="alert-error">{{ 'po.linesError' | t }}</div>
+        }
+      }
+
+      <div class="table-scroll">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>{{ 'po.colReference' | t }}</th>
+              <th>{{ 'po.colProduct' | t }}</th>
+              <th class="num">{{ 'po.colOrdered' | t }}</th>
+              <th class="num">{{ 'po.colUnitPrice' | t }}</th>
+              <th class="num">{{ 'po.colAmount' | t }}</th>
+              @if (!editable()) {
+                <th class="num">{{ 'po.colReceived' | t }}</th>
+                <th class="num">{{ 'po.colRemaining' | t }}</th>
+              } @else {
+                <th></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @if (editable()) {
+              @for (line of lines(); track line.productId; let i = $index) {
+                <tr>
+                  <td>
+                    <code>{{ line.reference }}</code>
+                  </td>
+                  <td>{{ line.name }}</td>
+                  <td class="num">
+                    <input
+                      class="cell-input"
+                      type="number"
+                      min="1"
+                      step="1"
+                      [value]="line.quantity"
+                      (input)="updateLine(i, 'quantity', $event)"
+                    />
+                  </td>
+                  <td class="num">
+                    <input
+                      class="cell-input"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      [value]="line.unitPrice ?? ''"
+                      (input)="updateLine(i, 'unitPrice', $event)"
+                    />
+                  </td>
+                  <td class="num">{{ (line.unitPrice ?? 0) * line.quantity | num: '1.0-2' }}</td>
+                  <td>
+                    <button class="btn btn-secondary btn-sm" type="button" (click)="removeLine(i)">
+                      ×
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="muted center">{{ 'po.noLines' | t }}</td>
+                </tr>
+              }
+            } @else {
+              @for (line of po()?.lines ?? []; track line.id) {
+                <tr>
+                  <td>
+                    <a class="link" [routerLink]="['/products', line.productId]"
+                      ><code>{{ line.productReference }}</code></a
+                    >
+                  </td>
+                  <td>{{ line.productName }}</td>
+                  <td class="num">{{ line.orderedQuantity | num }}</td>
+                  <td class="num">{{ line.unitPrice | num: '1.0-2' }}</td>
+                  <td class="num">{{ line.amount | num: '1.0-2' }}</td>
+                  <td class="num">{{ line.receivedQuantity | num }}</td>
+                  <td class="num">
+                    @if (line.remainingQuantity > 0) {
+                      <strong>{{ line.remainingQuantity | num }}</strong>
+                    } @else {
+                      ✓
+                    }
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="4" class="num">
+                <strong>{{ 'po.totalAmount' | t }}</strong>
+              </td>
+              <td class="num">
+                <strong>{{
+                  'common.mru'
+                    | t
+                      : {
+                          value: ((editable() ? total() : (po()?.totalAmount ?? 0)) | num: '1.0-2'),
+                        }
+                }}</strong>
+              </td>
+              <td [attr.colspan]="editable() ? 1 : 2"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    @if (po(); as p) {
+      <div class="two-cols">
+        <!-- Entrées de stock liées -->
+        <section class="card section">
+          <h2>{{ 'po.receipts' | t }}</h2>
+          @if (receipts().length === 0) {
+            <p class="muted">{{ 'po.noReceipts' | t }}</p>
+          } @else {
+            <div class="table-scroll">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>{{ 'movements.colDate' | t }}</th>
+                    <th>{{ 'movements.colType' | t }}</th>
+                    <th>{{ 'movements.colProduct' | t }}</th>
+                    <th class="num">{{ 'movements.colQuantity' | t }}</th>
+                    <th>{{ 'movements.colLocation' | t }}</th>
+                    <th>{{ 'movements.externalReference' | t }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (m of receipts(); track m.id) {
+                    <tr>
+                      <td>{{ m.movementDate | dt }}</td>
+                      <td>
+                        @if (m.type === 'IN') {
+                          <span class="badge badge-success">{{ 'movements.entry' | t }}</span>
+                        } @else {
+                          <span class="badge badge-danger">{{ 'movements.exit' | t }}</span>
+                        }
+                      </td>
+                      <td>
+                        <code>{{ m.productReference }}</code>
+                      </td>
+                      <td class="num">{{ m.quantity | num }}</td>
+                      <td>{{ m.storageLocationName }}</td>
+                      <td>{{ m.externalReference || ('common.none' | t) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <!-- Historique -->
+        <section class="card section">
+          <h2>{{ 'po.history' | t }}</h2>
+          <ol class="timeline">
+            @for (h of p.history ?? []; track $index) {
+              <li>
+                <div class="when">{{ h.changedAt | dt }}</div>
+                <div>
+                  <strong>{{ 'po.historyActions.' + h.action | t }}</strong>
+                  <span class="muted"> · {{ h.userName }}</span>
+                  <span class="badge {{ statusClass(h.toStatus) }}">{{
+                    'po.statuses.' + h.toStatus | t
+                  }}</span>
+                  @if (h.comment) {
+                    <div class="comment">{{ h.comment }}</div>
+                  }
+                </div>
+              </li>
+            }
+          </ol>
+        </section>
+      </div>
+    }
+  }
+</div>
+
+<!-- Motif : rejet, annulation, clôture -->
+@if (reasonAction(); as action) {
+  <div class="modal-backdrop" (click)="reasonAction.set(null)">
+    <div class="modal small" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>{{ 'po.reasonTitle.' + action | t: { number: po()?.number } }}</h3>
+        <button class="close" type="button" (click)="reasonAction.set(null)">×</button>
+      </div>
+      @if (modalError(); as message) {
+        <div class="alert-error modal-error">{{ message }}</div>
+      }
+      <form (submit)="$event.preventDefault(); confirmReason()">
+        @if (action === 'close' && po()?.status === 'PARTIALLY_RECEIVED') {
+          <p class="help">{{ 'po.closeRemainderWarning' | t }}</p>
+        }
+        <div class="form-group">
+          <label for="po-reason"> {{ 'po.reason' | t }}{{ reasonRequired() ? ' *' : '' }} </label>
+          <input id="po-reason" type="text" maxlength="255" [formControl]="reason" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="reasonAction.set(null)">
+            {{ 'common.cancel' | t }}
+          </button>
+          <button
+            type="submit"
+            class="btn"
+            [class.btn-danger]="action !== 'close'"
+            [class.btn-primary]="action === 'close'"
+            [disabled]="busy()"
+          >
+            {{ 'po.actions.' + action | t }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Réception -->
+@if (receptionOpen() && po(); as p) {
+  <div class="modal-backdrop" (click)="receptionOpen.set(false)">
+    <div class="modal wide" (click)="$event.stopPropagation()">
+      <div class="modal-header header-entree">
+        <h3>{{ 'po.receptionTitle' | t: { number: p.number } }}</h3>
+        <button class="close" type="button" (click)="receptionOpen.set(false)">×</button>
+      </div>
+      @if (modalError(); as message) {
+        <div class="alert-error modal-error">{{ message }}</div>
+      }
+      <form (submit)="$event.preventDefault(); confirmReception()">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="rc-location">{{ 'movements.destination' | t }}</label>
+            <select id="rc-location" (change)="setReceptionLocation($event)">
+              @for (l of activeLocations(); track l.id) {
+                <option [value]="l.id" [selected]="receptionLocationId() === l.id">
+                  {{ l.name }}
+                </option>
+              }
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="rc-ref">{{ 'po.deliveryReference' | t }}</label>
+            <input id="rc-ref" type="text" maxlength="100" [formControl]="receptionReference" />
+          </div>
+        </div>
+        <table class="table">
+          <thead>
+            <tr>
+              <th>{{ 'po.colProduct' | t }}</th>
+              <th class="num">{{ 'po.colOrdered' | t }}</th>
+              <th class="num">{{ 'po.colReceived' | t }}</th>
+              <th class="num">{{ 'po.colRemaining' | t }}</th>
+              <th class="num">{{ 'po.colToReceive' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of p.lines ?? []; track line.id) {
+              <tr>
+                <td>
+                  <code>{{ line.productReference }}</code> {{ line.productName }}
+                </td>
+                <td class="num">{{ line.orderedQuantity | num }}</td>
+                <td class="num">{{ line.receivedQuantity | num }}</td>
+                <td class="num">{{ line.remainingQuantity | num }}</td>
+                <td class="num">
+                  <input
+                    class="cell-input"
+                    type="number"
+                    min="0"
+                    step="1"
+                    [class.over]="(receptionQuantities()[line.id] ?? 0) > line.remainingQuantity"
+                    [value]="receptionQuantities()[line.id] ?? 0"
+                    (input)="setReceptionQuantity(line.id, $event)"
+                  />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (overReceipt()) {
+          <label class="over-confirm">
+            <input
+              type="checkbox"
+              [checked]="confirmOverReceipt()"
+              (change)="confirmOverReceipt.set(!confirmOverReceipt())"
+            />
+            {{ 'po.confirmOverReceipt' | t }}
+          </label>
+        }
+        <p class="help">{{ 'po.receptionHelp' | t }}</p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="receptionOpen.set(false)">
+            {{ 'common.cancel' | t }}
+          </button>
+          <button
+            type="submit"
+            class="btn btn-success"
+            [disabled]="busy() || (overReceipt() && !confirmOverReceipt())"
+          >
+            {{ 'po.actions.receive' | t }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Suppression d'un brouillon -->
+@if (confirmDelete()) {
+  <div class="modal-backdrop" (click)="confirmDelete.set(false)">
+    <div class="modal small" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>{{ 'common.confirmDelete' | t }}</h3>
+        <button class="close" type="button" (click)="confirmDelete.set(false)">×</button>
+      </div>
+      <div class="confirm-body">{{ 'po.deleteConfirm' | t: { number: po()?.number } }}</div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="confirmDelete.set(false)">
+          {{ 'common.cancel' | t }}
+        </button>
+        <button class="btn btn-danger" [disabled]="busy()" (click)="deleteDraft()">
+          {{ 'common.deleteForever' | t }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

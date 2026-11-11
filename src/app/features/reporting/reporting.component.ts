@@ -18,6 +18,8 @@ import { MovementType, StockMovement } from '../../core/models/movement.models';
 import { ProductLite } from '../../core/models/product.models';
 import { Category } from '../../core/models/category.models';
 import { Permit, StorageLocation } from '../../core/models/reference-data.models';
+import { PurchaseOrderLite } from '../../core/models/po.models';
+import { PurchaseOrderService } from '../../core/services/purchase-order.service';
 import { InfiniteListComponent } from '../../core/components/infinite-list/infinite-list';
 import { PagedLoader } from '../../core/components/infinite-list/paged-loader';
 import { apiErrorMessage } from '../../core/http/api-error';
@@ -26,7 +28,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { I18N_PIPES } from '../../core/i18n/i18n.pipes';
 
 export type PeriodShortcut = 'month' | 'quarter' | 'year';
-type Tab = 'movements' | 'byProduct' | 'byPermit';
+type Tab = 'movements' | 'byProduct' | 'byPermit' | 'byPurchaseOrder';
 
 /** Date locale au format ISO yyyy-MM-dd. */
 function isoDate(date: Date): string {
@@ -66,6 +68,7 @@ export class ReportingComponent implements OnInit {
   private readonly productService = inject(ProductService);
   private readonly categoryService = inject(CategoryService);
   private readonly referenceData = inject(ReferenceDataService);
+  private readonly purchaseOrderService = inject(PurchaseOrderService);
   private readonly i18n = inject(I18nService);
 
   readonly products = signal<ProductLite[]>([]);
@@ -73,9 +76,15 @@ export class ReportingComponent implements OnInit {
   readonly locations = signal<StorageLocation[]>([]);
   readonly permits = signal<Permit[]>([]);
   readonly permitSearch = signal('');
+  readonly purchaseOrders = signal<PurchaseOrderLite[]>([]);
+  readonly poSearch = signal('');
 
   /** Par défaut : le mois en cours. */
-  readonly filters = signal<ReportFilters>({ ...periodRange('month'), permitIds: [] });
+  readonly filters = signal<ReportFilters>({
+    ...periodRange('month'),
+    permitIds: [],
+    purchaseOrderIds: [],
+  });
   readonly shortcut = signal<PeriodShortcut | null>('month');
 
   readonly summary = signal<ReportSummary | null>(null);
@@ -99,6 +108,23 @@ export class ReportingComponent implements OnInit {
     );
   });
 
+  readonly filteredPurchaseOrders = computed(() => {
+    const term = this.poSearch().trim().toLowerCase();
+    return this.purchaseOrders().filter(
+      (p) =>
+        !term ||
+        p.number.toLowerCase().includes(term) ||
+        p.supplierName.toLowerCase().includes(term),
+    );
+  });
+
+  readonly selectedPoNumbers = computed(() => {
+    const ids = this.filters().purchaseOrderIds ?? [];
+    return this.purchaseOrders()
+      .filter((p) => ids.includes(p.id))
+      .map((p) => p.number);
+  });
+
   readonly selectedPermitCodes = computed(() => {
     const ids = this.filters().permitIds ?? [];
     return this.permits()
@@ -111,6 +137,7 @@ export class ReportingComponent implements OnInit {
     this.categoryService.findAllList().subscribe((list) => this.categories.set(list));
     this.referenceData.locations().subscribe((list) => this.locations.set(list));
     this.referenceData.permitList(false).subscribe((list) => this.permits.set(list));
+    this.purchaseOrderService.lite().subscribe((list) => this.purchaseOrders.set(list));
     this.refresh();
   }
 
@@ -168,6 +195,30 @@ export class ReportingComponent implements OnInit {
     this.refresh();
   }
 
+  togglePurchaseOrder(id: number): void {
+    this.filters.update((f) => {
+      const ids = f.purchaseOrderIds ?? [];
+      return {
+        ...f,
+        purchaseOrderIds: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id],
+      };
+    });
+    this.refresh();
+  }
+
+  clearPurchaseOrders(): void {
+    this.filters.update((f) => ({ ...f, purchaseOrderIds: [] }));
+    this.refresh();
+  }
+
+  isPurchaseOrderSelected(id: number): boolean {
+    return (this.filters().purchaseOrderIds ?? []).includes(id);
+  }
+
+  onPoSearch(event: Event): void {
+    this.poSearch.set((event.target as HTMLInputElement).value);
+  }
+
   isPermitSelected(id: number): boolean {
     return (this.filters().permitIds ?? []).includes(id);
   }
@@ -179,7 +230,8 @@ export class ReportingComponent implements OnInit {
   resetFilters(): void {
     this.shortcut.set('month');
     this.permitSearch.set('');
-    this.filters.set({ ...periodRange('month'), permitIds: [] });
+    this.poSearch.set('');
+    this.filters.set({ ...periodRange('month'), permitIds: [], purchaseOrderIds: [] });
     this.refresh();
   }
 

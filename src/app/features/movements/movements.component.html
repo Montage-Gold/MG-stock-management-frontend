@@ -53,6 +53,17 @@
       </select>
     </div>
     <div class="filter">
+      <label for="f-po">{{ 'movements.filterPurchaseOrder' | t }}</label>
+      <select id="f-po" (change)="setFilter('purchaseOrderId', $event)">
+        <option value="" [selected]="!filters().purchaseOrderId">{{ 'common.all' | t }}</option>
+        @for (po of purchaseOrders(); track po.id) {
+          <option [value]="po.id" [selected]="filters().purchaseOrderId === po.id">
+            {{ po.number }} — {{ po.supplierName }}
+          </option>
+        }
+      </select>
+    </div>
+    <div class="filter">
       <label for="f-user">{{ 'movements.filterUser' | t }}</label>
       <select id="f-user" (change)="setFilter('userId', $event)">
         <option value="" [selected]="!filters().userId">{{ 'common.all' | t }}</option>
@@ -135,6 +146,7 @@
             <th>{{ 'movements.colValue' | t }}</th>
             <th>{{ 'movements.colPartner' | t }}</th>
             <th>{{ 'movements.colPermit' | t }}</th>
+            <th>{{ 'movements.colPurchaseOrder' | t }}</th>
             <th>{{ 'movements.colComment' | t }}</th>
             <th>{{ 'movements.colUser' | t }}</th>
             <th class="col-actions">{{ 'movements.colAction' | t }}</th>
@@ -189,6 +201,15 @@
               <td>
                 @if (movement.permitCode) {
                   <code [title]="movement.permitLabel || ''">{{ movement.permitCode }}</code>
+                } @else {
+                  {{ 'common.none' | t }}
+                }
+              </td>
+              <td>
+                @if (movement.purchaseOrderNumber) {
+                  <a class="link" [routerLink]="['/purchase-orders', movement.purchaseOrderId]"
+                    ><code>{{ movement.purchaseOrderNumber }}</code></a
+                  >
                 } @else {
                   {{ 'common.none' | t }}
                 }

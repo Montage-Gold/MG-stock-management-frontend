@@ -142,6 +142,16 @@ textarea {
     background: var(--primary-light);
     color: var(--primary);
   }
+
+  &.badge-neutral {
+    background: var(--gray-100);
+    color: var(--gray-600);
+  }
+
+  &.badge-info {
+    background: #eff6ff;
+    color: #1d4ed8;
+  }
 }
 
 .form-group {
@@ -246,7 +256,8 @@ textarea {
   background: rgba(17, 24, 39, 0.55);
   display: grid;
   place-items: center;
-  z-index: 50;
+  /* Au-dessus du menu latéral (z-index 60) : la modale n'est jamais masquée. */
+  z-index: 100;
   padding: 20px;
 }
 
@@ -588,4 +599,13 @@ textarea {
 .help {
   font-size: 12px;
   color: var(--gray-500);
+}
+
+/* Identifiants (références, n° de PO, codes) : jamais coupés sur deux lignes. */
+.table code {
+  white-space: nowrap;
+}
+
+a.btn {
+  text-decoration: none;
 }
