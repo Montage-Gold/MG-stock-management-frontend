@@ -1,38 +1,21 @@
-<div class="login-page">
-  <div class="login-card card">
-    <div class="language-switch">
-      @for (lang of languages; track lang) {
-        <button
-          type="button"
-          class="lang-btn"
-          [class.active]="i18n.lang() === lang"
-          (click)="i18n.use(lang)"
-        >
-          {{ 'lang.' + lang | t }}
-        </button>
-      }
-    </div>
-
-    <div class="login-header">
-      <img src="logo-montage-gold.jpg" class="logo" alt="Montage Gold" />
-      <h1>Montage Gold</h1>
+<main class="login-page">
+  <div class="login-card">
+    <header class="login-header">
+      <div class="wordmark">
+        <img src="montage-gold-mauritanie.png" width="235" height="100" alt="Montage Gold" />
+      </div>
+      <h1>{{ 'login.title' | t }}</h1>
       <p>{{ 'login.subtitle' | t }}</p>
-    </div>
+    </header>
 
     @if (errorMessage(); as error) {
-      <div class="alert-error">{{ error }}</div>
+      <div class="alert-error" role="alert">{{ error }}</div>
     }
 
     <form [formGroup]="form" (ngSubmit)="onSubmit()">
       <div class="form-group">
         <label for="username">{{ 'login.username' | t }}</label>
-        <input
-          id="username"
-          type="text"
-          formControlName="username"
-          [placeholder]="'login.usernamePlaceholder' | t"
-          autocomplete="username"
-        />
+        <input id="username" type="text" formControlName="username" autocomplete="username" />
       </div>
 
       <div class="form-group">
@@ -41,7 +24,6 @@
           id="password"
           type="password"
           formControlName="password"
-          [placeholder]="'login.passwordPlaceholder' | t"
           autocomplete="current-password"
         />
       </div>
@@ -51,4 +33,18 @@
       </button>
     </form>
   </div>
-</div>
+
+  <nav class="language-switch" [attr.aria-label]="'common.language' | t">
+    @for (lang of languages; track lang) {
+      <button
+        type="button"
+        class="lang-link"
+        [class.active]="i18n.lang() === lang"
+        [attr.aria-pressed]="i18n.lang() === lang"
+        (click)="i18n.use(lang)"
+      >
+        {{ 'lang.' + lang | t }}
+      </button>
+    }
+  </nav>
+</main>

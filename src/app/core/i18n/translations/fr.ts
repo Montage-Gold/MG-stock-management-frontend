@@ -100,13 +100,12 @@ export const fr = {
     users: 'Utilisateurs',
   },
   login: {
-    subtitle: 'Gestionnaire de stock - Connexion',
+    title: 'Connexion à la gestion de stock',
+    subtitle: 'Réservée aux équipes Montage Gold Mauritanie',
     username: "Nom d'utilisateur",
-    usernamePlaceholder: 'Ex : admin',
     password: 'Mot de passe',
-    passwordPlaceholder: 'Votre mot de passe',
     submit: 'Se connecter',
-    submitting: 'Connexion en cours...',
+    submitting: 'Connexion…',
     failed: 'Échec de la connexion. Vérifiez vos identifiants.',
   },
   changePassword: {

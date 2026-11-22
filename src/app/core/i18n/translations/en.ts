@@ -100,13 +100,12 @@ export const en: Translations<typeof fr> = {
     users: 'Users',
   },
   login: {
-    subtitle: 'Stock management - Sign in',
+    title: 'Sign in to stock management',
+    subtitle: 'For Montage Gold Mauritania teams',
     username: 'Username',
-    usernamePlaceholder: 'e.g. admin',
     password: 'Password',
-    passwordPlaceholder: 'Your password',
     submit: 'Sign in',
-    submitting: 'Signing in...',
+    submitting: 'Signing in…',
     failed: 'Sign-in failed. Check your credentials.',
   },
   changePassword: {
