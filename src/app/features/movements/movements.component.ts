@@ -125,10 +125,12 @@ export class MovementsComponent implements OnInit {
       next: (list) => this.suppliers.set(list),
       error: () => this.errorMessage.set(this.i18n.t('movements.suppliersLoadError')),
     });
-    this.referenceData.locations().subscribe((list) => this.locations.set(list));
-    this.referenceData.permitList(false).subscribe((list) => this.permits.set(list));
-    this.movementService.authors().subscribe((list) => this.authors.set(list));
-    this.purchaseOrderService.lite().subscribe((list) => this.purchaseOrders.set(list));
+    // F7 : signaler l'échec de chargement des listes déroulantes.
+    const onRefError = () => this.errorMessage.set(this.i18n.t('errors.referenceData'));
+    this.referenceData.locations().subscribe({ next: (list) => this.locations.set(list), error: onRefError });
+    this.referenceData.permitList(false).subscribe({ next: (list) => this.permits.set(list), error: onRefError });
+    this.movementService.authors().subscribe({ next: (list) => this.authors.set(list), error: onRefError });
+    this.purchaseOrderService.lite().subscribe({ next: (list) => this.purchaseOrders.set(list), error: onRefError });
 
     this.query$
       .pipe(

@@ -6,6 +6,16 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), 'dist', 'stock-management-frontend', 'browser');
 const PORT = Number(process.env.PORT) || 3000;
 
+// F9 : en-têtes de sécurité (doivent rester alignés avec staticwebapp.config.json).
+// connect-src 'self' suppose que l'API est servie sur la même origine (/api).
+const SECURITY_HEADERS = {
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+};
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
@@ -51,7 +61,10 @@ createServer(async (req, res) => {
       data = await readFile(resolve(ROOT, 'index.html'));
       isSpaFallback = true;
     }
-    const headers = { 'Content-Type': isSpaFallback ? MIME['.html'] : MIME[ext] || 'application/octet-stream' };
+    const headers = {
+      ...SECURITY_HEADERS,
+      'Content-Type': isSpaFallback ? MIME['.html'] : MIME[ext] || 'application/octet-stream',
+    };
     if (ext === '.html' || pathname === '/env.js') {
       headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
     } else if (ext === '' || isSpaFallback) {

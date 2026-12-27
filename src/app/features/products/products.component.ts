@@ -1,14 +1,16 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { Subject, debounceTime, finalize } from 'rxjs';
 import { ProductService } from '../../core/services/product.service';
 import { CategoryService } from '../../core/services/category.service';
 import { ReferenceDataService } from '../../core/services/reference-data.service';
@@ -43,7 +45,11 @@ export class ProductsComponent implements OnInit {
   private readonly referenceData = inject(ReferenceDataService);
   private readonly i18n = inject(I18nService);
   readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly fb = new FormBuilder();
+
+  // F6 : la recherche est temporisée (250 ms) pour ne pas lancer une requête à chaque frappe.
+  private readonly search$ = new Subject<string>();
 
   readonly categories = signal<Category[]>([]);
   readonly locations = signal<StorageLocation[]>([]);
@@ -81,8 +87,20 @@ export class ProductsComponent implements OnInit {
 
   ngOnInit(): void {
     this.list.reset();
-    this.categoryService.findAllList().subscribe((categories) => this.categories.set(categories));
-    this.referenceData.locations().subscribe((locations) => this.locations.set(locations));
+    // F7 : signaler l'échec de chargement des listes déroulantes (filtres catégorie / lieu).
+    this.categoryService.findAllList().subscribe({
+      next: (categories) => this.categories.set(categories),
+      error: () => this.errorMessage.set(this.i18n.t('errors.referenceData')),
+    });
+    this.referenceData.locations().subscribe({
+      next: (locations) => this.locations.set(locations),
+      error: () => this.errorMessage.set(this.i18n.t('errors.referenceData')),
+    });
+    // F6 : recherche temporisée.
+    this.search$.pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
+      this.search.set(value);
+      this.list.reset();
+    });
   }
 
   private filters(): ProductFilters {
@@ -96,8 +114,7 @@ export class ProductsComponent implements OnInit {
   }
 
   onSearch(event: Event): void {
-    this.search.set((event.target as HTMLInputElement).value);
-    this.list.reset();
+    this.search$.next((event.target as HTMLInputElement).value);
   }
 
   onCategoryFilter(event: Event): void {

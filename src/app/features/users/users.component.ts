@@ -42,7 +42,7 @@ export class UsersComponent implements OnInit {
   readonly form = this.fb.nonNullable.group({
     username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(50)]],
     password: ['', [passwordPolicyValidator]],
-    fullName: ['', [Validators.required]],
+    fullName: ['', [Validators.required, Validators.maxLength(100)]],
     role: ['MANAGEMENT' as Role, [Validators.required]],
     active: [true],
   });

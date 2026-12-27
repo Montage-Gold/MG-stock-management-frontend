@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard, adminGuard, passwordChangeGuard } from './core/guards/auth.guard';
+import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
@@ -69,6 +70,7 @@ export const routes: Routes = [
           import('./features/purchase-orders/purchase-order-detail.component').then(
             (m) => m.PurchaseOrderDetailComponent,
           ),
+        canDeactivate: [unsavedChangesGuard],
         title: 'titles.purchaseOrders',
       },
       {

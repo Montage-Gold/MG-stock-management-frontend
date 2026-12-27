@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  HostListener,
   OnInit,
   computed,
   inject,
@@ -27,6 +28,7 @@ import { downloadBlob } from '../../core/http/download';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { I18N_PIPES } from '../../core/i18n/i18n.pipes';
 import { poStatusClass, receivedPercent } from './po-status';
+import { CanComponentDeactivate } from '../../core/guards/unsaved-changes.guard';
 
 /** Ligne en cours de saisie (brouillon). Prix en MRU. */
 interface EditableLine {
@@ -51,7 +53,7 @@ type ReasonAction = 'reject' | 'cancel' | 'close';
   templateUrl: './purchase-order-detail.component.html',
   styleUrl: './purchase-order-detail.component.scss',
 })
-export class PurchaseOrderDetailComponent implements OnInit {
+export class PurchaseOrderDetailComponent implements OnInit, CanComponentDeactivate {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(PurchaseOrderService);
@@ -149,9 +151,11 @@ export class PurchaseOrderDetailComponent implements OnInit {
   readonly modalError = signal<string | null>(null);
 
   ngOnInit(): void {
-    this.supplierService.findLite().subscribe((list) => this.suppliers.set(list));
-    this.referenceData.permitList(false).subscribe((list) => this.permits.set(list));
-    this.referenceData.locations().subscribe((list) => this.locations.set(list));
+    // F7 : signaler l'échec de chargement des listes déroulantes.
+    const onRefError = () => this.errorMessage.set(this.i18n.t('errors.referenceData'));
+    this.supplierService.findLite().subscribe({ next: (list) => this.suppliers.set(list), error: onRefError });
+    this.referenceData.permitList(false).subscribe({ next: (list) => this.permits.set(list), error: onRefError });
+    this.referenceData.locations().subscribe({ next: (list) => this.locations.set(list), error: onRefError });
     this.form.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.dirty.set(true));
@@ -221,6 +225,22 @@ export class PurchaseOrderDetailComponent implements OnInit {
     this.movementService
       .findAll({ purchaseOrderId: po.id }, 0, 100)
       .subscribe((page) => this.receipts.set(page.content));
+  }
+
+  // ------------------------------------------------------------ quitter la page (F8)
+
+  /** Demande confirmation avant de quitter si un brouillon a des modifications non enregistrées. */
+  canDeactivate(): boolean {
+    if (!this.dirty() || !this.editable()) return true;
+    return window.confirm(this.i18n.t('po.unsavedConfirm'));
+  }
+
+  /** Prévient aussi lors d'une fermeture / rechargement de l'onglet. */
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.dirty() && this.editable()) {
+      event.preventDefault();
+    }
   }
 
   // ------------------------------------------------------------ lignes
